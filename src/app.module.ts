@@ -16,6 +16,7 @@ const isTest = process.env.NODE_ENV === 'test';
     CacheModule.register(),
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env.local', '.env'],
       load: [ssmConfig],
     }),
 

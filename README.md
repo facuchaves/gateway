@@ -1,73 +1,83 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo_text.svg" width="320" alt="Nest Logo" /></a>
-</p>
+# Gateway
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API HTTP de la plantilla. Escucha en el puerto `8080`, persiste entidades en MySQL y publica Swagger.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requisitos
 
-## Description
+- Node.js 20
+- Yarn 4 (`corepack enable`)
+- MySQL local
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Configuración
 
-## Installation
+No pises `.env`. Ese archivo puede tener conexiones reales y no se versiona.
+
+1. Copiá el ejemplo:
 
 ```bash
-$ npm install
+cp .env.example .env.local
 ```
 
-## Running the app
+2. Completá `.env.local` con la base **local**. El proceso carga `.env.local` primero y después `.env`.
+
+Variables:
+
+- `DDBB_HOST`
+- `DDBB_USERNAME`
+- `DDBB_PASSWORD`
+- `DDBB_DATABASE`
+- `PORT` (opcional, default `8080`)
+
+No versiones `.env`, `.env.local` ni secretos.
+
+## MySQL local
+
+```sql
+CREATE DATABASE mysql_microservice;
+CREATE USER 'app'@'localhost' IDENTIFIED BY 'app';
+GRANT ALL ON mysql_microservice.* TO 'app'@'localhost';
+```
+
+En `.env.local`:
+
+```
+DDBB_HOST=127.0.0.1
+DDBB_USERNAME=app
+DDBB_PASSWORD=app
+DDBB_DATABASE=mysql_microservice
+```
+
+## Arranque
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+yarn install
+yarn start:dev
 ```
 
-## Test
+- API: `http://localhost:8080/api/resource`
+- Swagger: `http://localhost:8080/api/swagger`
+
+Prueba:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+curl http://localhost:8080/api/resource
 ```
 
-## Support
+## Tests
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+yarn test
+yarn test --coverage
+yarn test:e2e
+yarn lint
+yarn typecheck
+```
 
-## Stay in touch
+Los tests usan SQLite en memoria. El coverage de unit e integration tiene que quedar por encima de 85%. No se miden bootstrap, modules, DTOs, entities, repository, decorators, config, logger ni los helpers de demo de Nest.
 
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Qué no versionar
 
-## License
-
-Nest is [MIT licensed](LICENSE).
+- `.env`
+- `.env.local`
+- logs
+- cualquier secreto

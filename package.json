@@ -100,7 +100,17 @@
       "src/**/*.ts",
       "!src/main.ts",
       "!src/app.module.ts",
-      "!src/**/*.module.ts"
+      "!src/**/*.module.ts",
+      "!src/**/dtos/**",
+      "!src/**/entities/**",
+      "!src/**/*.repository.ts",
+      "!src/decorators/**",
+      "!src/config/**",
+      "!src/logger/**",
+      "!src/filters/http-exception.filter.ts",
+      "!src/interceptors/logging.interceptor.ts",
+      "!src/middlewares/roles.middleware.ts",
+      "!src/entity/entity.controller.ts"
     ],
     "coverageDirectory": "coverage",
     "testEnvironment": "node",
@@ -114,14 +124,24 @@
       "/src/filters/http-exception.filter.ts",
       "/src/interceptors/logging.interceptor.ts",
       "/src/middlewares/roles.middleware.ts",
-      "/src/entity/entity.controller.ts"
+      "/src/entity/entity.controller.ts",
+      "/src/config/(.*)",
+      "/src/logger/(.*)"
     ],
     "testResultsProcessor": "jest-sonar-reporter",
     "coverageReporters": [
       "text",
       "lcov",
       "cobertura"
-    ]
+    ],
+    "coverageThreshold": {
+      "global": {
+        "branches": 85,
+        "functions": 85,
+        "lines": 85,
+        "statements": 85
+      }
+    }
   },
   "jestSonar": {
     "reportPath": "coverage",
