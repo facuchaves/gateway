@@ -114,6 +114,7 @@ export class EntityController {
     return this.service.createEntity(entityDto);
   }
 
+  @UsePipes(new ValidationPipe({ transform: true }))
   @Put(':resourceId')
   @ApiParam({
     name: 'resourceId',
@@ -123,17 +124,20 @@ export class EntityController {
   @ApiBody({ type: ReplaceEntityRequestDto })
   @ApiOkResponse({ type: EntityDto })
   @ApiBadRequestResponse({
-    description: 'Si el user con ese id no existe.',
+    description: 'Si falta un campo obligatorio del reemplazo completo.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Si no existe la entidad con ese id.',
   })
   @ApiOperation({
-    summary: 'Edicion de entidad',
-    description: 'Edicion una entidad.',
+    summary: 'Reemplazo completo de entidad',
+    description: 'Reemplaza la entidad. El id viaja solo en el path.',
   })
   async updateEntity(
     @Param('resourceId', ParseIntPipe) entityId: number,
-    @Body() entityDto: EntityDto,
+    @Body() entityDto: ReplaceEntityRequestDto,
   ): Promise<EntityDto> {
-    return this.service.updateEntityById(entityId, entityDto);
+    return this.service.replaceEntityById(entityId, entityDto);
   }
 
   @Delete(':resourceId')

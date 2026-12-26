@@ -70,15 +70,27 @@ describe('EntityService (unit)', () => {
     });
   });
 
-  describe('updateEntityById', () => {
+  describe('replaceEntityById', () => {
     it('should throw an exception when entity does not exist', async () => {
-      repo.preload.mockResolvedValue(undefined as any);
+      repo.findOne.mockResolvedValue(undefined as any);
 
       await expect(
-        service.updateEntityById(1, buildCreateEntityDto({ name: 'New' }) as any),
+        service.replaceEntityById(1, buildCreateEntityDto({ name: 'New' })),
       ).rejects.toThrow();
 
       expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('should replace the full model without using body id', async () => {
+      repo.findOne.mockResolvedValue({ ...storedEntity } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.replaceEntityById(
+        2,
+        buildCreateEntityDto({ name: 'New', score: 40 }),
+      );
+
+      expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
   });
 });

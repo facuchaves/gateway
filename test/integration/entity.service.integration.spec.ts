@@ -87,21 +87,30 @@ describe('Entity Service(Integration)', () => {
   });
 
   describe('Update', () => {
-    it('should update existing entity', async () => {
+    it('should replace existing entity without body id', async () => {
       const created = await service.createEntity(buildCreateEntityDto());
-
-      await service.updateEntityById(created.id as number, {
-        ...created,
+      const replacement = buildCreateEntityDto({
         name: 'Pepe test editado',
+        score: 12,
+        status: EntityStatus.ARCHIVED,
       });
 
-      const updatedEntity = await service.getEntityById(created.id as number);
-      expect(updatedEntity.name).toEqual('Pepe test editado');
+      const replaced = await service.replaceEntityById(
+        created.id as number,
+        replacement,
+      );
+
+      expect(replaced).toMatchObject({
+        id: created.id,
+        name: 'Pepe test editado',
+        score: 12,
+        status: EntityStatus.ARCHIVED,
+      });
     });
 
-    it('should throw exception updating non-existing entity', async () => {
+    it('should throw exception replacing non-existing entity', async () => {
       await expect(
-        service.updateEntityById(-1, buildCreateEntityDto() as EntityDto),
+        service.replaceEntityById(-1, buildCreateEntityDto()),
       ).rejects.toThrow();
     });
   });

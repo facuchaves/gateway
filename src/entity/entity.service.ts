@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { GenericEntityRepository } from './entity.repository';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
+import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
 import { EntityDto } from './dtos/entity.dto';
 import { EntityMapper } from './entity.mapper';
 
@@ -35,28 +36,29 @@ export class EntityService {
     return EntityMapper.toDto(savedEntity);
   }
 
-  async updateEntityById(id: number, entityDto: EntityDto): Promise<EntityDto> {
-    const entityToEdit = this.genericEntityRepository.create({
-      ...entityDto,
-      contact: entityDto.contact
-        ? {
-            email: entityDto.contact.email,
-            phone: entityDto.contact.phone ?? null,
-          }
-        : undefined,
-    });
-
-    const entity = await this.genericEntityRepository.preload({
-      id,
-      ...entityToEdit,
-    });
+  async replaceEntityById(
+    id: number,
+    replaceEntityRequestDto: ReplaceEntityRequestDto,
+  ): Promise<EntityDto> {
+    const entity = await this.genericEntityRepository.findOne(id);
 
     if (!entity) {
       throw new NotFoundException(`Entity with id ${id} not found`);
     }
 
-    const editedEntity = await this.genericEntityRepository.save(entity);
-    return EntityMapper.toDto(editedEntity);
+    entity.name = replaceEntityRequestDto.name;
+    entity.score = replaceEntityRequestDto.score;
+    entity.description = replaceEntityRequestDto.description ?? null;
+    entity.active = replaceEntityRequestDto.active;
+    entity.status = replaceEntityRequestDto.status;
+    entity.dueDate = replaceEntityRequestDto.dueDate ?? null;
+    entity.contact = {
+      email: replaceEntityRequestDto.contact.email,
+      phone: replaceEntityRequestDto.contact.phone ?? null,
+    };
+
+    const savedEntity = await this.genericEntityRepository.save(entity);
+    return EntityMapper.toDto(savedEntity);
   }
 
   async deleteEntityById(id: number): Promise<void> {

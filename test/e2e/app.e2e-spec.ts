@@ -125,6 +125,26 @@ describe('AppController (e2e)', () => {
           .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
           .expect(404);
       });
+
+      it('it should return 400 when a required field is missing', async () => {
+        await request(app.getHttpServer())
+          .put(`/api/resource/${preloadEntity.id}`)
+          .send({ name: 'Solo nombre' })
+          .expect(400);
+      });
+
+      it('it should ignore id in the body and keep the path id', async () => {
+        const response = await request(app.getHttpServer())
+          .put(`/api/resource/${preloadEntity.id}`)
+          .send({
+            ...buildCreateEntityDto({ name: 'Reemplazo', score: 33 }),
+            id: 999,
+          })
+          .expect(200);
+
+        expect(response.body.id).toBe(preloadEntity.id);
+        expect(response.body.name).toBe('Reemplazo');
+      });
     });
 
     describe('DELETE', () => {
