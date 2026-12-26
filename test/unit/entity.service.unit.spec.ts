@@ -25,6 +25,7 @@ describe('EntityService (unit)', () => {
     repo = {
       find: jest.fn(),
       findOne: jest.fn(),
+      createQueryBuilder: jest.fn(),
       create: jest.fn(),
       preload: jest.fn(),
       save: jest.fn(),
@@ -49,6 +50,25 @@ describe('EntityService (unit)', () => {
 
       expect(repo.find).toHaveBeenCalled();
       expect(result[0]).toMatchObject({ id: 2, name: 'B' });
+    });
+  });
+
+  describe('listEntities', () => {
+    it('should return a paginated list', async () => {
+      const qb = {
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[storedEntity], 1]),
+      };
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      const result = await service.listEntities({ q: 'B', page: 1, limit: 10 });
+
+      expect(qb.andWhere).toHaveBeenCalled();
+      expect(result).toMatchObject({ total: 1, page: 1, limit: 10 });
+      expect(result.items[0]).toMatchObject({ id: 2, name: 'B' });
     });
   });
 

@@ -9,6 +9,10 @@ import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
 import { PatchEntityRequestDto } from './dtos/patch-entity-request.dto';
 import { EntityDto } from './dtos/entity.dto';
+import {
+  ListEntitiesDto,
+  ListEntitiesResponseDto,
+} from './dtos/list-entities.dto';
 import { EntityMapper } from './entity.mapper';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage.adapter';
 
@@ -38,6 +42,41 @@ export class EntityService {
       await this.genericEntityRepository.find(),
       this.storage,
     );
+  }
+
+  async listEntities(
+    query: ListEntitiesDto = {},
+  ): Promise<ListEntitiesResponseDto> {
+    const page = query.page || 1;
+    const limit = query.limit || 10;
+    const sort = query.sort || 'name';
+    const order = (query.order || 'ASC').toUpperCase() as 'ASC' | 'DESC';
+    const term = query.q || query.search;
+
+    const qb = this.genericEntityRepository.createQueryBuilder('entity');
+
+    if (term) {
+      qb.andWhere('entity.name LIKE :term', { term: `%${term}%` });
+    }
+    if (query.status) {
+      qb.andWhere('entity.status = :status', { status: query.status });
+    }
+    if (query.active !== undefined) {
+      qb.andWhere('entity.active = :active', { active: query.active });
+    }
+
+    qb.orderBy(`entity.${sort}`, order)
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [entities, total] = await qb.getManyAndCount();
+
+    return {
+      items: EntityMapper.toDtoList(entities, this.storage),
+      total,
+      page,
+      limit,
+    };
   }
 
   async getEntityById(id: number): Promise<EntityDto> {
@@ -89,7 +128,10 @@ export class EntityService {
     id: number,
     patchEntityRequestDto: PatchEntityRequestDto,
   ): Promise<EntityDto> {
-    if (!patchEntityRequestDto || Object.keys(patchEntityRequestDto).length === 0) {
+    if (
+      !patchEntityRequestDto ||
+      Object.keys(patchEntityRequestDto).length === 0
+    ) {
       throw new BadRequestException('Patch body cannot be empty');
     }
 
@@ -126,8 +168,7 @@ export class EntityService {
     }
     if (patchEntityRequestDto.contact !== undefined) {
       entity.contact = {
-        email:
-          patchEntityRequestDto.contact.email ?? entity.contact.email,
+        email: patchEntityRequestDto.contact.email ?? entity.contact.email,
         phone:
           patchEntityRequestDto.contact.phone !== undefined
             ? patchEntityRequestDto.contact.phone

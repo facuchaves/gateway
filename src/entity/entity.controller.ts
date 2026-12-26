@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Session,
   SetMetadata,
   UploadedFile,
@@ -21,7 +22,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CacheInterceptor, CacheKey, CacheTTL } from '@nestjs/cache-manager';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -49,6 +50,10 @@ import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
 import { PatchEntityRequestDto } from './dtos/patch-entity-request.dto';
+import {
+  ListEntitiesDto,
+  ListEntitiesResponseDto,
+} from './dtos/list-entities.dto';
 import { UploadedImageFile } from './entity.service';
 
 @ApiTags('resource')
@@ -62,21 +67,21 @@ export class EntityController {
 
   // private readonly logger = new Logger(EntityController.name);
 
+  @UsePipes(new ValidationPipe({ transform: true }))
   @Get()
   @ApiOkResponse({
     description: 'La lista fue consultada con exito.',
-    type: EntityDto,
-    isArray: true,
+    type: ListEntitiesResponseDto,
   })
   @ApiOperation({
-    summary: 'Devuelve una lista de entidades',
+    summary: 'Devuelve una lista paginada de entidades',
     description:
-      'Devuelve una lista de todos las entidades. Si no hay entidades devuelve una lista vacia',
+      'Acepta page, limit, q/search, status, active, sort y order. Si no hay entidades devuelve items vacio.',
   })
-  @CacheKey('custom_key')
-  @CacheTTL(20)
-  async getAllEntities(): Promise<EntityDto[]> {
-    return this.service.getAllEntities();
+  async getAllEntities(
+    @Query() query: ListEntitiesDto,
+  ): Promise<ListEntitiesResponseDto> {
+    return this.service.listEntities(query);
   }
 
   @Get(':resourceId')
@@ -162,7 +167,8 @@ export class EntityController {
   })
   @ApiOperation({
     summary: 'Edicion parcial de entidad',
-    description: 'Actualiza solo los campos enviados. El id viaja solo en el path.',
+    description:
+      'Actualiza solo los campos enviados. El id viaja solo en el path.',
   })
   async patchEntity(
     @Param('resourceId', ParseIntPipe) entityId: number,
@@ -184,7 +190,8 @@ export class EntityController {
   })
   @ApiOkResponse({ type: EntityDto })
   @ApiBadRequestResponse({
-    description: 'Si falta el archivo, el tipo no es valido o supera el tamano.',
+    description:
+      'Si falta el archivo, el tipo no es valido o supera el tamano.',
   })
   @ApiNotFoundResponse({
     description: 'Si no existe la entidad con ese id.',

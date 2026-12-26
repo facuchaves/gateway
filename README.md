@@ -74,6 +74,8 @@ El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo.
 
 La entidad expone `imageUrl`. `POST /api/resource/:id/image` recibe `multipart/form-data` y `DELETE /api/resource/:id/image` borra la imagen. En local los archivos van a disco.
 
+`GET /api/resource` acepta `page`, `limit`, `q`/`search`, `status`, `active`, `sort` y `order`. La respuesta es `{ items, total, page, limit }`.
+
 ## Tests
 
 ```bash

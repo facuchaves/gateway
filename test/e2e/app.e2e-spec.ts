@@ -66,13 +66,38 @@ describe('AppController (e2e)', () => {
         const response = await request(app.getHttpServer()).get(
           '/api/resource',
         );
-        expect(response.body[0]).toMatchObject({
+        expect(response.body).toMatchObject({
+          page: 1,
+          limit: 10,
+        });
+        expect(response.body.items[0]).toMatchObject({
           id: 1,
           name: 'test entity',
           score: 10,
           active: true,
           status: 'ACTIVE',
         });
+      });
+
+      it('it should filter by search and status', async () => {
+        await request(app.getHttpServer())
+          .post('/api/resource')
+          .send(
+            buildCreateEntityDto({
+              name: 'Buscable',
+              status: EntityStatus.DRAFT,
+            }),
+          )
+          .expect(201);
+
+        const response = await request(app.getHttpServer())
+          .get('/api/resource')
+          .query({ q: 'Buscable', status: 'DRAFT', sort: 'name', order: 'ASC' })
+          .expect(200);
+
+        expect(response.body.items.length).toBeGreaterThanOrEqual(1);
+        expect(response.body.items[0].name).toContain('Buscable');
+        expect(response.body.items[0].status).toBe('DRAFT');
       });
     });
 
