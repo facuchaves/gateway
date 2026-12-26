@@ -63,6 +63,8 @@ Prueba:
 curl http://localhost:8080/api/resource
 ```
 
+El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo. CORS está habilitado para los clientes locales.
+
 ## Tests
 
 ```bash
