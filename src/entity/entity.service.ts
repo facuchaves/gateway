@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Cache } from 'cache-manager';
 import { GenericEntityRepository } from './entity.repository';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
@@ -32,7 +34,12 @@ export class EntityService {
   constructor(
     private readonly genericEntityRepository: GenericEntityRepository,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await this.cacheManager.reset();
+  }
 
   private map(entity: GenericEntity): EntityDto {
     return EntityMapper.toDto(entity, this.storage);
@@ -101,6 +108,7 @@ export class EntityService {
       EntityMapper.toEntity(createEntityRequestDto),
     );
     const savedEntity = await this.genericEntityRepository.save(entity);
+    await this.invalidateCache();
     return this.map(savedEntity);
   }
 
@@ -122,6 +130,7 @@ export class EntityService {
     };
 
     const savedEntity = await this.genericEntityRepository.save(entity);
+    await this.invalidateCache();
     return this.map(savedEntity);
   }
 
@@ -174,6 +183,7 @@ export class EntityService {
     }
 
     const savedEntity = await this.genericEntityRepository.save(entity);
+    await this.invalidateCache();
     return this.map(savedEntity);
   }
 
@@ -203,6 +213,7 @@ export class EntityService {
     entity.imageKey = key;
 
     const savedEntity = await this.genericEntityRepository.save(entity);
+    await this.invalidateCache();
     return this.map(savedEntity);
   }
 
@@ -213,6 +224,7 @@ export class EntityService {
       await this.storage.delete(entity.imageKey);
       entity.imageKey = null;
       await this.genericEntityRepository.save(entity);
+      await this.invalidateCache();
     }
 
     return this.map(entity);
@@ -224,5 +236,6 @@ export class EntityService {
       await this.storage.delete(entity.imageKey);
     }
     await this.genericEntityRepository.delete(id);
+    await this.invalidateCache();
   }
 }

@@ -1,3 +1,4 @@
+import { Cache } from 'cache-manager';
 import { EntityService } from '../../src/entity/entity.service';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
@@ -8,6 +9,7 @@ describe('EntityService (unit)', () => {
   let service: EntityService;
   let repo: jest.Mocked<GenericEntityRepository>;
   let storage: jest.Mocked<StorageAdapter>;
+  let cacheManager: jest.Mocked<Cache>;
 
   const storedEntity = {
     id: 2,
@@ -45,8 +47,11 @@ describe('EntityService (unit)', () => {
       delete: jest.fn(),
       getUrl: jest.fn((key) => `http://storage.local/${key}`),
     };
+    cacheManager = {
+      reset: jest.fn(),
+    } as unknown as jest.Mocked<Cache>;
 
-    service = new EntityService(repo, storage);
+    service = new EntityService(repo, storage, cacheManager);
     jest.clearAllMocks();
   });
 
@@ -133,6 +138,7 @@ describe('EntityService (unit)', () => {
       const result = await service.createEntity(dto);
 
       expect(result).toMatchObject({ id: 10, name: 'Test', score: 5 });
+      expect(cacheManager.reset).toHaveBeenCalled();
     });
   });
 
@@ -370,6 +376,7 @@ describe('EntityService (unit)', () => {
 
       expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
       expect(repo.delete).toHaveBeenCalledWith(2);
+      expect(cacheManager.reset).toHaveBeenCalled();
     });
   });
 });

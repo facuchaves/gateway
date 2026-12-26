@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { GenericEntity } from '../../src/entity/entities/generic-entity.entity';
 import { EntityDto } from '../../src/entity/dtos/entity.dto';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CacheModule } from '@nestjs/cache-manager';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
@@ -27,6 +28,7 @@ describe('Entity Service(Integration)', () => {
           logging: false,
         }),
         TypeOrmModule.forFeature([GenericEntity]),
+        CacheModule.register(),
       ],
       providers: [
         EntityService,
@@ -166,9 +168,12 @@ describe('Entity Service(Integration)', () => {
       expect(patched.active).toBe(false);
       expect(patched.name).toBe(created.name);
 
-      const contactPatched = await service.patchEntityById(created.id as number, {
-        contact: { email: 'patch@example.com' },
-      });
+      const contactPatched = await service.patchEntityById(
+        created.id as number,
+        {
+          contact: { email: 'patch@example.com' },
+        },
+      );
       expect(contactPatched.contact.email).toBe('patch@example.com');
       expect(contactPatched.name).toBe(created.name);
 
