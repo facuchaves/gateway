@@ -10,7 +10,9 @@ import { GenericEntityRepository } from './entity.repository';
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule.forRoot({
+      envFilePath: ['.env.local', '.env'],
+    }),
     CacheModule.register(),
     // CacheModule.register({
     //   store: redisStore,
