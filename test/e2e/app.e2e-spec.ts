@@ -1,5 +1,7 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
@@ -10,7 +12,7 @@ import { Repository } from 'typeorm';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('AppController (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let preloadEntity: GenericEntity;
 
   beforeAll(async () => {
@@ -23,8 +25,9 @@ describe('AppController (e2e)', () => {
       })
       .compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
     app.enableCors();
+    app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
 
@@ -186,6 +189,36 @@ describe('AppController (e2e)', () => {
           .patch('/api/resource/-1')
           .send({ active: true })
           .expect(404);
+      });
+    });
+
+    describe('IMAGE', () => {
+      it('it should upload and delete an image', async () => {
+        const uploaded = await request(app.getHttpServer())
+          .post(`/api/resource/${preloadEntity.id}/image`)
+          .attach('file', Buffer.from('fake-image'), {
+            filename: 'photo.png',
+            contentType: 'image/png',
+          })
+          .expect(201);
+
+        expect(uploaded.body.imageUrl).toContain(`entities/${preloadEntity.id}/`);
+
+        const deleted = await request(app.getHttpServer())
+          .delete(`/api/resource/${preloadEntity.id}/image`)
+          .expect(200);
+
+        expect(deleted.body.imageUrl).toBeNull();
+      });
+
+      it('it should return 400 on invalid image type', async () => {
+        await request(app.getHttpServer())
+          .post(`/api/resource/${preloadEntity.id}/image`)
+          .attach('file', Buffer.from('nope'), {
+            filename: 'notes.txt',
+            contentType: 'text/plain',
+          })
+          .expect(400);
       });
     });
 

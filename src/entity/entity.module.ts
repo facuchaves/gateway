@@ -7,6 +7,8 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GenericEntity } from './entities/generic-entity.entity';
 import { GenericEntityRepository } from './entity.repository';
+import { STORAGE_ADAPTER } from '../storage/storage.adapter';
+import { createStorageAdapter } from '../storage/storage.factory';
 
 @Module({
   imports: [
@@ -22,6 +24,14 @@ import { GenericEntityRepository } from './entity.repository';
     TypeOrmModule.forFeature([GenericEntity]),
   ],
   controllers: [EntityController],
-  providers: [EntityService, Logger, GenericEntityRepository],
+  providers: [
+    EntityService,
+    Logger,
+    GenericEntityRepository,
+    {
+      provide: STORAGE_ADAPTER,
+      useFactory: createStorageAdapter,
+    },
+  ],
 })
 export class EntityModule {}

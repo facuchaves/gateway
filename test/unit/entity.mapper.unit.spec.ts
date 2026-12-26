@@ -3,6 +3,12 @@ import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { GenericEntity } from '../../src/entity/entities/generic-entity.entity';
 
 describe('EntityMapper (unit)', () => {
+  const storage = {
+    save: jest.fn(),
+    delete: jest.fn(),
+    getUrl: jest.fn((key: string) => `http://storage.local/${key}`),
+  };
+
   const entity = {
     id: 1,
     name: 'A',
@@ -12,26 +18,37 @@ describe('EntityMapper (unit)', () => {
     status: EntityStatus.ACTIVE,
     dueDate: new Date('2026-12-31T00:00:00.000Z'),
     contact: { email: 'a@example.com' },
+    imageKey: 'entities/1/a.png',
   } as unknown as GenericEntity;
 
-  it('should normalize dates and nullables', () => {
-    expect(EntityMapper.toDto(entity)).toMatchObject({
+  it('should normalize dates, nullables and image urls', () => {
+    const dto = EntityMapper.toDto(entity, storage);
+
+    expect(dto).toMatchObject({
       description: null,
       active: true,
       dueDate: '2026-12-31',
       contact: { email: 'a@example.com', phone: null },
+      imageUrl: 'http://storage.local/entities/1/a.png',
     });
   });
 
-  it('should keep a date-only string and a null date', () => {
+  it('should return a null image when there is no key or storage', () => {
     expect(
-      EntityMapper.toDto({ ...entity, dueDate: '2026-01-15' }).dueDate,
+      EntityMapper.toDto({ ...entity, imageKey: null, dueDate: null }, storage)
+        .imageUrl,
+    ).toBeNull();
+    expect(EntityMapper.toDto(entity).imageUrl).toBeNull();
+  });
+
+  it('should keep a date-only string', () => {
+    expect(
+      EntityMapper.toDto({ ...entity, dueDate: '2026-01-15' }, storage).dueDate,
     ).toBe('2026-01-15');
-    expect(EntityMapper.toDto({ ...entity, dueDate: null }).dueDate).toBeNull();
   });
 
   it('should map a list and normalize create phone', () => {
-    expect(EntityMapper.toDtoList([entity])).toHaveLength(1);
+    expect(EntityMapper.toDtoList([entity], storage)).toHaveLength(1);
     expect(
       EntityMapper.toEntity({
         name: 'A',

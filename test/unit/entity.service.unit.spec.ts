@@ -1,11 +1,13 @@
 import { EntityService } from '../../src/entity/entity.service';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
+import { StorageAdapter } from '../../src/storage/storage.adapter';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('EntityService (unit)', () => {
   let service: EntityService;
   let repo: jest.Mocked<GenericEntityRepository>;
+  let storage: jest.Mocked<StorageAdapter>;
 
   const storedEntity = {
     id: 2,
@@ -16,6 +18,7 @@ describe('EntityService (unit)', () => {
     status: EntityStatus.DRAFT,
     dueDate: null,
     contact: { email: 'b@example.com', phone: null },
+    imageKey: null,
   };
 
   beforeEach(() => {
@@ -28,7 +31,13 @@ describe('EntityService (unit)', () => {
       delete: jest.fn(),
     } as unknown as jest.Mocked<GenericEntityRepository>;
 
-    service = new EntityService(repo);
+    storage = {
+      save: jest.fn(),
+      delete: jest.fn(),
+      getUrl: jest.fn((key) => `http://storage.local/${key}`),
+    };
+
+    service = new EntityService(repo, storage);
     jest.clearAllMocks();
   });
 
@@ -213,10 +222,96 @@ describe('EntityService (unit)', () => {
     });
   });
 
+  describe('uploadEntityImage', () => {
+    const pngFile = {
+      buffer: Buffer.from('png'),
+      mimetype: 'image/png',
+      originalname: 'photo.png',
+      size: 3,
+    };
+
+    it('should reject a missing file', async () => {
+      await expect(
+        service.uploadEntityImage(2, undefined as any),
+      ).rejects.toThrow();
+    });
+
+    it('should reject an unsupported type', async () => {
+      await expect(
+        service.uploadEntityImage(2, {
+          buffer: Buffer.from('nope'),
+          mimetype: 'text/plain',
+          originalname: 'notes.txt',
+          size: 4,
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject an invalid size', async () => {
+      await expect(
+        service.uploadEntityImage(2, {
+          ...pngFile,
+          buffer: Buffer.alloc(0),
+          size: 0,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        service.uploadEntityImage(2, {
+          ...pngFile,
+          size: 2 * 1024 * 1024 + 1,
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(service.uploadEntityImage(99, pngFile)).rejects.toThrow();
+    });
+
+    it('should replace an existing image', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        imageKey: 'entities/2/old.png',
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.uploadEntityImage(2, pngFile);
+
+      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
+      expect(storage.save).toHaveBeenCalled();
+      expect(result.imageUrl).toContain('entities/2/');
+    });
+  });
+
+  describe('deleteEntityImage', () => {
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(service.deleteEntityImage(99)).rejects.toThrow();
+    });
+
+    it('should leave the entity unchanged when there is no image', async () => {
+      repo.findOne.mockResolvedValue({ ...storedEntity } as any);
+
+      const result = await service.deleteEntityImage(2);
+
+      expect(storage.delete).not.toHaveBeenCalled();
+      expect(result.imageUrl).toBeNull();
+    });
+  });
+
   describe('deleteEntityById', () => {
-    it('should delete the entity', async () => {
+    it('should delete the stored image before removing the entity', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        imageKey: 'entities/2/old.png',
+      } as any);
+
       await service.deleteEntityById(2);
 
+      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
       expect(repo.delete).toHaveBeenCalledWith(2);
     });
   });

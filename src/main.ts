@@ -1,5 +1,7 @@
 require('newrelic');
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Transport } from '@nestjs/microservices';
@@ -15,7 +17,7 @@ import { WinstonModule } from 'nest-winston';
 import { winstonConfig } from './logger/logger.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
   app.useLogger(WinstonModule.createLogger(winstonConfig));
@@ -39,6 +41,10 @@ async function bootstrap() {
   SwaggerModule.setup('api/swagger', app, document);
 
   app.enableCors();
+  app.useStaticAssets(
+    process.env.STORAGE_LOCAL_PATH || join(process.cwd(), 'uploads'),
+    { prefix: '/uploads/' },
+  );
 
   app.use(
     session({
