@@ -93,4 +93,23 @@ describe('EntityService (unit)', () => {
       expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
   });
+
+  describe('patchEntityById', () => {
+    it('should reject an empty patch', async () => {
+      await expect(service.patchEntityById(1, {})).rejects.toThrow();
+    });
+
+    it('should update only one field', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { ...storedEntity.contact },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, { active: false });
+
+      expect(result.active).toBe(false);
+      expect(result.name).toBe('B');
+    });
+  });
 });

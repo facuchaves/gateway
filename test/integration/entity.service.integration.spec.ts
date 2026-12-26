@@ -113,6 +113,27 @@ describe('Entity Service(Integration)', () => {
         service.replaceEntityById(-1, buildCreateEntityDto()),
       ).rejects.toThrow();
     });
+
+    it('should patch a single field and reject an empty body', async () => {
+      const created = await service.createEntity(buildCreateEntityDto());
+
+      const patched = await service.patchEntityById(created.id as number, {
+        active: false,
+      });
+
+      expect(patched.active).toBe(false);
+      expect(patched.name).toBe(created.name);
+
+      const contactPatched = await service.patchEntityById(created.id as number, {
+        contact: { email: 'patch@example.com' },
+      });
+      expect(contactPatched.contact.email).toBe('patch@example.com');
+      expect(contactPatched.name).toBe(created.name);
+
+      await expect(
+        service.patchEntityById(created.id as number, {}),
+      ).rejects.toThrow();
+    });
   });
 
   describe('Delete', () => {

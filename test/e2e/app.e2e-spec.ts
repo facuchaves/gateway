@@ -147,6 +147,48 @@ describe('AppController (e2e)', () => {
       });
     });
 
+    describe('PATCH', () => {
+      it('it should update a single field', async () => {
+        const response = await request(app.getHttpServer())
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({ active: false })
+          .expect(200);
+
+        expect(response.body.active).toBe(false);
+        expect(response.body.id).toBe(preloadEntity.id);
+      });
+
+      it('it should update only the contact', async () => {
+        const response = await request(app.getHttpServer())
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({ contact: { email: 'nuevo@example.com' } })
+          .expect(200);
+
+        expect(response.body.contact.email).toBe('nuevo@example.com');
+      });
+
+      it('it should return 400 on empty body', async () => {
+        await request(app.getHttpServer())
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({})
+          .expect(400);
+      });
+
+      it('it should return 400 on invalid field', async () => {
+        await request(app.getHttpServer())
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({ status: 'NOPE' })
+          .expect(400);
+      });
+
+      it('it should return 404 when entity doesnt exist', async () => {
+        await request(app.getHttpServer())
+          .patch('/api/resource/-1')
+          .send({ active: true })
+          .expect(404);
+      });
+    });
+
     describe('DELETE', () => {
       it('it should return 204 code', async () => {
         await request(app.getHttpServer())
