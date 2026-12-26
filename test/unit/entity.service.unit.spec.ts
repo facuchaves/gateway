@@ -50,6 +50,7 @@ describe('EntityService (unit)', () => {
     it('should create entity and return it', async () => {
       const dto = { name: 'Test', score: 5 };
 
+      repo.create.mockReturnValue(dto as any);
       repo.save.mockResolvedValue({ id: 10, ...dto });
 
       const result = await service.createEntity(dto);
@@ -60,6 +61,7 @@ describe('EntityService (unit)', () => {
 
   describe('updateEntityById', () => {
     it('should throw an exception when entity does not exist', async () => {
+      repo.create.mockReturnValue({ name: 'New', score: 50 } as any);
       repo.preload.mockResolvedValue(undefined as any);
 
       await expect(
@@ -70,6 +72,27 @@ describe('EntityService (unit)', () => {
       ).rejects.toThrow();
 
       expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('should update an existing entity', async () => {
+      repo.create.mockReturnValue({ name: 'New', score: 50 } as any);
+      repo.preload.mockResolvedValue({ id: 1, name: 'New', score: 50 } as any);
+      repo.save.mockResolvedValue({ id: 1, name: 'New', score: 50 } as any);
+
+      const result = await service.updateEntityById(1, {
+        name: 'New',
+        score: 50,
+      });
+
+      expect(result).toEqual({ id: 1, name: 'New', score: 50 });
+    });
+  });
+
+  describe('deleteEntityById', () => {
+    it('should delete the entity', async () => {
+      await service.deleteEntityById(1);
+
+      expect(repo.delete).toHaveBeenCalledWith(1);
     });
   });
 });
