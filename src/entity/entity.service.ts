@@ -4,6 +4,7 @@ import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 import { EntityDto } from './dtos/entity.dto';
 import { EntityMapper } from './entity.mapper';
 
+
 @Injectable()
 export class EntityService {
   constructor(
@@ -27,13 +28,23 @@ export class EntityService {
   async createEntity(
     createEntityRequestDto: CreateEntityRequestDto,
   ): Promise<EntityDto> {
-    const entity = this.genericEntityRepository.create(createEntityRequestDto);
+    const entity = this.genericEntityRepository.create(
+      EntityMapper.toEntity(createEntityRequestDto),
+    );
     const savedEntity = await this.genericEntityRepository.save(entity);
     return EntityMapper.toDto(savedEntity);
   }
 
   async updateEntityById(id: number, entityDto: EntityDto): Promise<EntityDto> {
-    const entityToEdit = this.genericEntityRepository.create(entityDto);
+    const entityToEdit = this.genericEntityRepository.create({
+      ...entityDto,
+      contact: entityDto.contact
+        ? {
+            email: entityDto.contact.email,
+            phone: entityDto.contact.phone ?? null,
+          }
+        : undefined,
+    });
 
     const entity = await this.genericEntityRepository.preload({
       id,

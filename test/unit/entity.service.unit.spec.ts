@@ -1,9 +1,22 @@
 import { EntityService } from '../../src/entity/entity.service';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
+import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
+import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('EntityService (unit)', () => {
   let service: EntityService;
   let repo: jest.Mocked<GenericEntityRepository>;
+
+  const storedEntity = {
+    id: 2,
+    name: 'B',
+    score: 10,
+    description: null,
+    active: true,
+    status: EntityStatus.DRAFT,
+    dueDate: null,
+    contact: { email: 'b@example.com', phone: null },
+  };
 
   beforeEach(() => {
     repo = {
@@ -21,22 +34,22 @@ describe('EntityService (unit)', () => {
 
   describe('getAllEntities', () => {
     it('should return all entities from repository', async () => {
-      repo.find.mockResolvedValue([{ id: 1 }, { id: 2 }] as any);
+      repo.find.mockResolvedValue([storedEntity] as any);
 
       const result = await service.getAllEntities();
 
       expect(repo.find).toHaveBeenCalled();
-      expect(result).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(result[0]).toMatchObject({ id: 2, name: 'B' });
     });
   });
 
   describe('getEntityById', () => {
     it('should return entity when it exists', async () => {
-      repo.findOne.mockResolvedValue({ id: 2, name: 'B' } as any);
+      repo.findOne.mockResolvedValue(storedEntity as any);
 
       const result = await service.getEntityById(2);
 
-      expect(result).toEqual({ id: 2, name: 'B' });
+      expect(result).toMatchObject({ id: 2, name: 'B' });
     });
 
     it('should throw an exception when entity does not exist', async () => {
@@ -48,13 +61,12 @@ describe('EntityService (unit)', () => {
 
   describe('createNewEntity', () => {
     it('should create entity and return it', async () => {
-      const dto = { name: 'Test', score: 5 };
-
-      repo.save.mockResolvedValue({ id: 10, ...dto });
+      const dto = buildCreateEntityDto({ name: 'Test', score: 5 });
+      repo.save.mockResolvedValue({ id: 10, ...dto } as any);
 
       const result = await service.createEntity(dto);
 
-      expect(result).toEqual({ id: 10, ...dto });
+      expect(result).toMatchObject({ id: 10, name: 'Test', score: 5 });
     });
   });
 
@@ -63,10 +75,7 @@ describe('EntityService (unit)', () => {
       repo.preload.mockResolvedValue(undefined as any);
 
       await expect(
-        service.updateEntityById(1, {
-          name: 'New',
-          score: 50,
-        }),
+        service.updateEntityById(1, buildCreateEntityDto({ name: 'New' }) as any),
       ).rejects.toThrow();
 
       expect(repo.save).not.toHaveBeenCalled();

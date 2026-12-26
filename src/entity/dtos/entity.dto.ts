@@ -1,13 +1,18 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { EntityStatus } from '../entities/entity-status.enum';
+import { ContactDto } from './contact.dto';
 import { CreateEntityRequestDto } from './create-entity-request.dto';
 
 export class EntityDto extends CreateEntityRequestDto {
-  @ApiProperty({
-    description: 'Id for an generic entity',
-    type: Number,
-    required: false,
-  })
-  @IsInt()
-  id?: number;
+  @ApiProperty({ example: 1 })
+  id: number;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  dueDate?: string | null;
+
+  @ApiProperty({ enum: EntityStatus })
+  status: EntityStatus;
+
+  @ApiProperty({ type: ContactDto })
+  contact: ContactDto;
 }

@@ -1,4 +1,6 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Contact } from './contact.embed';
+import { EntityStatus } from './entity-status.enum';
 
 @Entity({ name: 'genericentity' })
 export class GenericEntity {
@@ -8,6 +10,21 @@ export class GenericEntity {
   @Column()
   name: string;
 
-  @Column({ type: 'int', width: 3 })
+  @Column({ type: 'int' })
   score: number;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  description: string | null;
+
+  @Column({ type: 'boolean', default: true })
+  active: boolean;
+
+  @Column({ type: 'varchar', length: 20, default: EntityStatus.DRAFT })
+  status: EntityStatus;
+
+  @Column({ type: 'date', nullable: true })
+  dueDate: string | Date | null;
+
+  @Column(() => Contact)
+  contact: Contact;
 }
