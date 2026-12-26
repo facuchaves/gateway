@@ -70,49 +70,51 @@ describe('EntityService (unit)', () => {
     });
   });
 
-  describe('updateEntityById', () => {
+  describe('replaceEntityById', () => {
     it('should throw an exception when entity does not exist', async () => {
-      repo.preload.mockResolvedValue(undefined as any);
+      repo.findOne.mockResolvedValue(undefined as any);
 
       await expect(
-        service.updateEntityById(1, buildCreateEntityDto({ name: 'New' }) as any),
+        service.replaceEntityById(1, buildCreateEntityDto({ name: 'New' })),
       ).rejects.toThrow();
 
       expect(repo.save).not.toHaveBeenCalled();
     });
 
-    it('should update an existing entity and normalize phone', async () => {
-      repo.create.mockImplementation((value) => value as any);
-      repo.preload.mockResolvedValue({ ...storedEntity, name: 'New' } as any);
+    it('should replace the full model without using body id', async () => {
+      repo.findOne.mockResolvedValue({ ...storedEntity } as any);
       repo.save.mockImplementation(async (value) => value as any);
 
-      const result = await service.updateEntityById(2, {
-        ...storedEntity,
-        name: 'New',
-        contact: { email: 'new@example.com' },
-      } as any);
-
-      expect(repo.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          contact: { email: 'new@example.com', phone: null },
-        }),
+      const result = await service.replaceEntityById(
+        2,
+        buildCreateEntityDto({ name: 'New', score: 40 }),
       );
-      expect(result.name).toBe('New');
+
+      expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
 
-    it('should keep contact undefined when the body omits it', async () => {
-      repo.create.mockImplementation((value) => value as any);
-      repo.preload.mockResolvedValue({ ...storedEntity } as any);
+    it('should store omitted optional fields as null', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        description: 'old',
+        dueDate: '2026-01-01',
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
       repo.save.mockImplementation(async (value) => value as any);
 
-      await service.updateEntityById(2, {
-        ...storedEntity,
-        contact: undefined,
-      } as any);
+      const result = await service.replaceEntityById(2, {
+        name: 'New',
+        score: 40,
+        active: false,
+        status: EntityStatus.ARCHIVED,
+        contact: { email: 'new@example.com' },
+      });
 
-      expect(repo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ contact: undefined }),
-      );
+      expect(result).toMatchObject({
+        description: null,
+        dueDate: null,
+        contact: { email: 'new@example.com', phone: null },
+      });
     });
   });
 

@@ -65,6 +65,8 @@ curl http://localhost:8080/api/resource
 
 El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo. CORS está habilitado para los clientes locales.
 
+`PUT /api/resource/:id` reemplaza la entidad completa. El body usa el DTO de replace, sin `id`.
+
 ## Tests
 
 ```bash
