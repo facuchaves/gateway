@@ -14,6 +14,7 @@ import {
   ListEntitiesResponseDto,
 } from './dtos/list-entities.dto';
 import { EntityMapper } from './entity.mapper';
+import { GenericEntity } from './entities/generic-entity.entity';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage.adapter';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -33,8 +34,18 @@ export class EntityService {
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
-  private map(entity) {
+  private map(entity: GenericEntity): EntityDto {
     return EntityMapper.toDto(entity, this.storage);
+  }
+
+  private async getExistingEntity(id: number): Promise<GenericEntity> {
+    const entity = await this.genericEntityRepository.findOne(id);
+
+    if (!entity) {
+      throw new NotFoundException(`Entity with id ${id} not found`);
+    }
+
+    return entity;
   }
 
   async getAllEntities(): Promise<EntityDto[]> {
@@ -47,11 +58,11 @@ export class EntityService {
   async listEntities(
     query: ListEntitiesDto = {},
   ): Promise<ListEntitiesResponseDto> {
-    const page = query.page || 1;
-    const limit = query.limit || 10;
-    const sort = query.sort || 'name';
-    const order = (query.order || 'ASC').toUpperCase() as 'ASC' | 'DESC';
-    const term = query.q || query.search;
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const sort = query.sort ?? 'name';
+    const order = (query.order ?? 'ASC').toUpperCase() as 'ASC' | 'DESC';
+    const term = query.q ?? query.search;
 
     const qb = this.genericEntityRepository.createQueryBuilder('entity');
 
@@ -80,13 +91,7 @@ export class EntityService {
   }
 
   async getEntityById(id: number): Promise<EntityDto> {
-    const entity = await this.genericEntityRepository.findOne(id);
-
-    if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
-    }
-
-    return this.map(entity);
+    return this.map(await this.getExistingEntity(id));
   }
 
   async createEntity(
@@ -103,11 +108,7 @@ export class EntityService {
     id: number,
     replaceEntityRequestDto: ReplaceEntityRequestDto,
   ): Promise<EntityDto> {
-    const entity = await this.genericEntityRepository.findOne(id);
-
-    if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
-    }
+    const entity = await this.getExistingEntity(id);
 
     entity.name = replaceEntityRequestDto.name;
     entity.score = replaceEntityRequestDto.score;
@@ -142,11 +143,7 @@ export class EntityService {
       throw new BadRequestException('Patch body cannot be empty');
     }
 
-    const entity = await this.genericEntityRepository.findOne(id);
-
-    if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
-    }
+    const entity = await this.getExistingEntity(id);
 
     if (patchEntityRequestDto.name !== undefined) {
       entity.name = patchEntityRequestDto.name;
@@ -194,10 +191,7 @@ export class EntityService {
       throw new BadRequestException('Invalid image size');
     }
 
-    const entity = await this.genericEntityRepository.findOne(id);
-    if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
-    }
+    const entity = await this.getExistingEntity(id);
 
     if (entity.imageKey) {
       await this.storage.delete(entity.imageKey);
@@ -213,10 +207,7 @@ export class EntityService {
   }
 
   async deleteEntityImage(id: number): Promise<EntityDto> {
-    const entity = await this.genericEntityRepository.findOne(id);
-    if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
-    }
+    const entity = await this.getExistingEntity(id);
 
     if (entity.imageKey) {
       await this.storage.delete(entity.imageKey);

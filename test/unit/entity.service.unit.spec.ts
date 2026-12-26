@@ -21,6 +21,14 @@ describe('EntityService (unit)', () => {
     imageKey: null,
   };
 
+  const queryBuilder = () => ({
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
+    getManyAndCount: jest.fn().mockResolvedValue([[storedEntity], 1]),
+  });
+
   beforeEach(() => {
     repo = {
       find: jest.fn(),
@@ -54,21 +62,50 @@ describe('EntityService (unit)', () => {
   });
 
   describe('listEntities', () => {
-    it('should return a paginated list', async () => {
-      const qb = {
-        andWhere: jest.fn().mockReturnThis(),
-        orderBy: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        take: jest.fn().mockReturnThis(),
-        getManyAndCount: jest.fn().mockResolvedValue([[storedEntity], 1]),
-      };
+    it('should return a paginated list with search filters', async () => {
+      const qb = queryBuilder();
       repo.createQueryBuilder.mockReturnValue(qb as any);
 
-      const result = await service.listEntities({ q: 'B', page: 1, limit: 10 });
+      const result = await service.listEntities({
+        q: 'B',
+        status: EntityStatus.DRAFT,
+        active: true,
+        page: 1,
+        limit: 10,
+      });
 
-      expect(qb.andWhere).toHaveBeenCalled();
+      expect(qb.andWhere).toHaveBeenCalledTimes(3);
       expect(result).toMatchObject({ total: 1, page: 1, limit: 10 });
       expect(result.items[0]).toMatchObject({ id: 2, name: 'B' });
+    });
+
+    it('should use defaults and the search alias', async () => {
+      const qb = queryBuilder();
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      const result = await service.listEntities({
+        search: 'B',
+        order: 'desc',
+        sort: 'score',
+      });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('entity.name LIKE :term', {
+        term: '%B%',
+      });
+      expect(qb.orderBy).toHaveBeenCalledWith('entity.score', 'DESC');
+      expect(qb.skip).toHaveBeenCalledWith(0);
+      expect(qb.take).toHaveBeenCalledWith(10);
+      expect(result).toMatchObject({ page: 1, limit: 10 });
+    });
+
+    it('should list without filters', async () => {
+      const qb = queryBuilder();
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      await service.listEntities();
+
+      expect(qb.andWhere).not.toHaveBeenCalled();
+      expect(qb.orderBy).toHaveBeenCalledWith('entity.name', 'ASC');
     });
   });
 
@@ -121,11 +158,49 @@ describe('EntityService (unit)', () => {
 
       expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
+
+    it('should store omitted optional fields as null', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        description: 'old',
+        dueDate: '2026-01-01',
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.replaceEntityById(2, {
+        name: 'New',
+        score: 40,
+        active: false,
+        status: EntityStatus.ARCHIVED,
+        contact: { email: 'new@example.com' },
+      });
+
+      expect(result).toMatchObject({
+        description: null,
+        dueDate: null,
+        contact: { email: 'new@example.com', phone: null },
+      });
+    });
   });
 
   describe('patchEntityById', () => {
     it('should reject an empty patch', async () => {
       await expect(service.patchEntityById(1, {})).rejects.toThrow();
+    });
+
+    it('should reject a patch with only undefined fields', async () => {
+      await expect(
+        service.patchEntityById(1, { name: undefined }),
+      ).rejects.toThrow();
+    });
+
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(
+        service.patchEntityById(99, { active: false }),
+      ).rejects.toThrow();
     });
 
     it('should update only one field', async () => {
@@ -140,9 +215,84 @@ describe('EntityService (unit)', () => {
       expect(result.active).toBe(false);
       expect(result.name).toBe('B');
     });
+
+    it('should update every writable field', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { ...storedEntity.contact },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        name: 'C',
+        score: 3,
+        description: 'patched',
+        active: false,
+        status: EntityStatus.ACTIVE,
+        dueDate: '2026-06-01',
+        contact: { email: 'c@example.com', phone: '222' },
+      });
+
+      expect(result).toMatchObject({
+        name: 'C',
+        score: 3,
+        description: 'patched',
+        active: false,
+        status: EntityStatus.ACTIVE,
+        dueDate: '2026-06-01',
+        contact: { email: 'c@example.com', phone: '222' },
+      });
+    });
+
+    it('should keep the current phone when contact omits it', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        contact: { email: 'keep@example.com' },
+      });
+
+      expect(result.contact).toEqual({
+        email: 'keep@example.com',
+        phone: '111',
+      });
+    });
+
+    it('should keep the current email when contact omits it', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        contact: { phone: '333' } as any,
+      });
+
+      expect(result.contact).toEqual({
+        email: 'b@example.com',
+        phone: '333',
+      });
+    });
   });
 
   describe('uploadEntityImage', () => {
+    const pngFile = {
+      buffer: Buffer.from('png'),
+      mimetype: 'image/png',
+      originalname: 'photo.png',
+      size: 3,
+    };
+
+    it('should reject a missing file', async () => {
+      await expect(
+        service.uploadEntityImage(2, undefined as any),
+      ).rejects.toThrow();
+    });
+
     it('should reject an unsupported type', async () => {
       await expect(
         service.uploadEntityImage(2, {
@@ -152,6 +302,74 @@ describe('EntityService (unit)', () => {
           size: 4,
         }),
       ).rejects.toThrow();
+    });
+
+    it('should reject an invalid size', async () => {
+      await expect(
+        service.uploadEntityImage(2, {
+          ...pngFile,
+          buffer: Buffer.alloc(0),
+          size: 0,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        service.uploadEntityImage(2, {
+          ...pngFile,
+          size: 2 * 1024 * 1024 + 1,
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(service.uploadEntityImage(99, pngFile)).rejects.toThrow();
+    });
+
+    it('should replace an existing image', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        imageKey: 'entities/2/old.png',
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.uploadEntityImage(2, pngFile);
+
+      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
+      expect(storage.save).toHaveBeenCalled();
+      expect(result.imageUrl).toContain('entities/2/');
+    });
+  });
+
+  describe('deleteEntityImage', () => {
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(service.deleteEntityImage(99)).rejects.toThrow();
+    });
+
+    it('should leave the entity unchanged when there is no image', async () => {
+      repo.findOne.mockResolvedValue({ ...storedEntity } as any);
+
+      const result = await service.deleteEntityImage(2);
+
+      expect(storage.delete).not.toHaveBeenCalled();
+      expect(result.imageUrl).toBeNull();
+    });
+  });
+
+  describe('deleteEntityById', () => {
+    it('should delete the stored image before removing the entity', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        imageKey: 'entities/2/old.png',
+      } as any);
+
+      await service.deleteEntityById(2);
+
+      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
+      expect(repo.delete).toHaveBeenCalledWith(2);
     });
   });
 });
