@@ -76,6 +76,39 @@ describe('Entity Service(Integration)', () => {
       expect(allEntites).toHaveLength(1);
       expect(allEntites[0]).toEqual(loadedEntity);
     });
+
+    it('should return a filtered paginated list', async () => {
+      await service.createEntity(
+        buildCreateEntityDto({
+          name: 'Zeta filtrada',
+          status: EntityStatus.DRAFT,
+          active: false,
+        }),
+      );
+
+      const listed = await service.listEntities({
+        q: 'Zeta',
+        status: EntityStatus.DRAFT,
+        active: false,
+        sort: 'name',
+        order: 'ASC',
+        page: 1,
+        limit: 10,
+      });
+
+      expect(listed.total).toBeGreaterThanOrEqual(1);
+      expect(listed.items[0].name).toContain('Zeta');
+      expect(listed.page).toBe(1);
+      expect(listed.limit).toBe(10);
+    });
+
+    it('should list with default pagination', async () => {
+      const listed = await service.listEntities();
+
+      expect(listed.page).toBe(1);
+      expect(listed.limit).toBe(10);
+      expect(listed.items.length).toBeGreaterThanOrEqual(1);
+    });
   });
 
   describe('Create', () => {

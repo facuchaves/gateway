@@ -121,6 +121,8 @@
       "/src/(.*)/(.*).(module|constans|repository).ts",
       "/src/(.*)/(dtos|entities)",
       "/src/decorators/(.*)",
+      "/src/config/(.*)",
+      "/src/logger/(.*)",
       "/src/filters/http-exception.filter.ts",
       "/src/interceptors/logging.interceptor.ts",
       "/src/middlewares/roles.middleware.ts",
@@ -128,6 +130,14 @@
       "/src/config/(.*)",
       "/src/logger/(.*)"
     ],
+    "coverageThreshold": {
+      "global": {
+        "branches": 85,
+        "functions": 85,
+        "lines": 85,
+        "statements": 85
+      }
+    },
     "testResultsProcessor": "jest-sonar-reporter",
     "coverageReporters": [
       "text",

@@ -21,10 +21,19 @@ describe('EntityService (unit)', () => {
     imageKey: null,
   };
 
+  const queryBuilder = () => ({
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
+    getManyAndCount: jest.fn().mockResolvedValue([[storedEntity], 1]),
+  });
+
   beforeEach(() => {
     repo = {
       find: jest.fn(),
       findOne: jest.fn(),
+      createQueryBuilder: jest.fn(),
       create: jest.fn(),
       preload: jest.fn(),
       save: jest.fn(),
@@ -49,6 +58,54 @@ describe('EntityService (unit)', () => {
 
       expect(repo.find).toHaveBeenCalled();
       expect(result[0]).toMatchObject({ id: 2, name: 'B' });
+    });
+  });
+
+  describe('listEntities', () => {
+    it('should return a paginated list with search filters', async () => {
+      const qb = queryBuilder();
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      const result = await service.listEntities({
+        q: 'B',
+        status: EntityStatus.DRAFT,
+        active: true,
+        page: 1,
+        limit: 10,
+      });
+
+      expect(qb.andWhere).toHaveBeenCalledTimes(3);
+      expect(result).toMatchObject({ total: 1, page: 1, limit: 10 });
+      expect(result.items[0]).toMatchObject({ id: 2, name: 'B' });
+    });
+
+    it('should use defaults and the search alias', async () => {
+      const qb = queryBuilder();
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      const result = await service.listEntities({
+        search: 'B',
+        order: 'desc',
+        sort: 'score',
+      });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('entity.name LIKE :term', {
+        term: '%B%',
+      });
+      expect(qb.orderBy).toHaveBeenCalledWith('entity.score', 'DESC');
+      expect(qb.skip).toHaveBeenCalledWith(0);
+      expect(qb.take).toHaveBeenCalledWith(10);
+      expect(result).toMatchObject({ page: 1, limit: 10 });
+    });
+
+    it('should list without filters', async () => {
+      const qb = queryBuilder();
+      repo.createQueryBuilder.mockReturnValue(qb as any);
+
+      await service.listEntities();
+
+      expect(qb.andWhere).not.toHaveBeenCalled();
+      expect(qb.orderBy).toHaveBeenCalledWith('entity.name', 'ASC');
     });
   });
 

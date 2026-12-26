@@ -14,6 +14,10 @@ export class GenericEntityRepository {
     return this.repository.find();
   }
 
+  createQueryBuilder(alias: string) {
+    return this.repository.createQueryBuilder(alias);
+  }
+
   findOne(id: number) {
     return this.repository.findOne({ where: { id } });
   }
