@@ -11,6 +11,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
 describe('AppController (e2e)', () => {
   let app: NestExpressApplication;
   let preloadEntity: GenericEntity;
@@ -47,6 +49,13 @@ describe('AppController (e2e)', () => {
   afterAll(async () => {
     await app.close();
   });
+
+  async function expectError(httpRequest: request.Test, statusCode: number) {
+    const response = await httpRequest.expect(statusCode);
+    expect(response.body.statusCode).toBe(statusCode);
+    expect(response.body.message).toBeDefined();
+    return response;
+  }
 
   describe('/api/resource', () => {
     describe('GET', () => {
@@ -99,6 +108,47 @@ describe('AppController (e2e)', () => {
         expect(response.body.items[0].name).toContain('Buscable');
         expect(response.body.items[0].status).toBe('DRAFT');
       });
+
+      it('it should return 400 on invalid list query', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .get('/api/resource')
+            .query({ page: 0, status: 'NOPE', sort: 'unknown' }),
+          400,
+        );
+      });
+    });
+
+    describe('GET by id', () => {
+      it('it should return the entity', async () => {
+        const response = await request(app.getHttpServer())
+          .get(`/api/resource/${preloadEntity.id}`)
+          .expect(200);
+
+        expect(response.body).toMatchObject({
+          id: preloadEntity.id,
+          name: 'test entity',
+          score: 10,
+          active: true,
+          status: 'ACTIVE',
+        });
+      });
+
+      it('it should return 404 when entity doesnt exist', async () => {
+        const response = await expectError(
+          request(app.getHttpServer()).get('/api/resource/999999'),
+          404,
+        );
+
+        expect(response.body.message).toContain('999999');
+      });
+
+      it('it should return 400 when id is not numeric', async () => {
+        await expectError(
+          request(app.getHttpServer()).get('/api/resource/abc'),
+          400,
+        );
+      });
     });
 
     describe('POST', () => {
@@ -125,17 +175,40 @@ describe('AppController (e2e)', () => {
       });
 
       it('it should return 400 on bad params', async () => {
-        await request(app.getHttpServer())
-          .post('/api/resource')
-          .send({})
-          .expect(400);
+        const response = await expectError(
+          request(app.getHttpServer()).post('/api/resource').send({}),
+          400,
+        );
+
+        expect(Array.isArray(response.body.message)).toBe(true);
       });
 
       it('it should return 400 on invalid enum', async () => {
-        await request(app.getHttpServer())
-          .post('/api/resource')
-          .send(buildCreateEntityDto({ status: 'NOPE' as any }))
-          .expect(400);
+        await expectError(
+          request(app.getHttpServer())
+            .post('/api/resource')
+            .send(buildCreateEntityDto({ status: 'NOPE' as any })),
+          400,
+        );
+      });
+
+      it('it should return 400 on invalid score', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .post('/api/resource')
+            .send(buildCreateEntityDto({ score: 101 })),
+          400,
+        );
+      });
+
+      it('it should return 400 on malformed json', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .post('/api/resource')
+            .set('Content-Type', 'application/json')
+            .send('{"name":'),
+          400,
+        );
       });
     });
 
@@ -148,17 +221,30 @@ describe('AppController (e2e)', () => {
       });
 
       it('it should return 404 code when entity doesnt exist', async () => {
-        await request(app.getHttpServer())
-          .put(`/api/resource/-1`)
-          .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
-          .expect(404);
+        await expectError(
+          request(app.getHttpServer())
+            .put('/api/resource/-1')
+            .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 })),
+          404,
+        );
       });
 
       it('it should return 400 when a required field is missing', async () => {
-        await request(app.getHttpServer())
-          .put(`/api/resource/${preloadEntity.id}`)
-          .send({ name: 'Solo nombre' })
-          .expect(400);
+        await expectError(
+          request(app.getHttpServer())
+            .put(`/api/resource/${preloadEntity.id}`)
+            .send({ name: 'Solo nombre' }),
+          400,
+        );
+      });
+
+      it('it should return 400 when id is not numeric', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .put('/api/resource/abc')
+            .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 })),
+          400,
+        );
       });
 
       it('it should ignore id in the body and keep the path id', async () => {
@@ -196,24 +282,41 @@ describe('AppController (e2e)', () => {
       });
 
       it('it should return 400 on empty body', async () => {
-        await request(app.getHttpServer())
-          .patch(`/api/resource/${preloadEntity.id}`)
-          .send({})
-          .expect(400);
+        const response = await expectError(
+          request(app.getHttpServer())
+            .patch(`/api/resource/${preloadEntity.id}`)
+            .send({}),
+          400,
+        );
+
+        expect(response.body.message).toBe('Patch body cannot be empty');
       });
 
       it('it should return 400 on invalid field', async () => {
-        await request(app.getHttpServer())
-          .patch(`/api/resource/${preloadEntity.id}`)
-          .send({ status: 'NOPE' })
-          .expect(400);
+        await expectError(
+          request(app.getHttpServer())
+            .patch(`/api/resource/${preloadEntity.id}`)
+            .send({ status: 'NOPE' }),
+          400,
+        );
       });
 
       it('it should return 404 when entity doesnt exist', async () => {
-        await request(app.getHttpServer())
-          .patch('/api/resource/-1')
-          .send({ active: true })
-          .expect(404);
+        await expectError(
+          request(app.getHttpServer())
+            .patch('/api/resource/-1')
+            .send({ active: true }),
+          404,
+        );
+      });
+
+      it('it should return 400 when id is not numeric', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .patch('/api/resource/abc')
+            .send({ active: true }),
+          400,
+        );
       });
     });
 
@@ -237,21 +340,118 @@ describe('AppController (e2e)', () => {
       });
 
       it('it should return 400 on invalid image type', async () => {
-        await request(app.getHttpServer())
-          .post(`/api/resource/${preloadEntity.id}/image`)
-          .attach('file', Buffer.from('nope'), {
-            filename: 'notes.txt',
-            contentType: 'text/plain',
-          })
-          .expect(400);
+        const response = await expectError(
+          request(app.getHttpServer())
+            .post(`/api/resource/${preloadEntity.id}/image`)
+            .attach('file', Buffer.from('nope'), {
+              filename: 'notes.txt',
+              contentType: 'text/plain',
+            }),
+          400,
+        );
+
+        expect(response.body.message).toBe('Unsupported image type');
+      });
+
+      it('it should return 400 when the image file is missing', async () => {
+        const response = await expectError(
+          request(app.getHttpServer()).post(
+            `/api/resource/${preloadEntity.id}/image`,
+          ),
+          400,
+        );
+
+        expect(response.body.message).toBe('Image file is required');
+      });
+
+      it('it should return 400 when the image is empty', async () => {
+        const response = await expectError(
+          request(app.getHttpServer())
+            .post(`/api/resource/${preloadEntity.id}/image`)
+            .attach('file', Buffer.alloc(0), {
+              filename: 'empty.png',
+              contentType: 'image/png',
+            }),
+          400,
+        );
+
+        expect(response.body.message).toBe('Invalid image size');
+      });
+
+      it('it should return 400 when the image is larger than 2MB', async () => {
+        const response = await expectError(
+          request(app.getHttpServer())
+            .post(`/api/resource/${preloadEntity.id}/image`)
+            .attach('file', Buffer.alloc(MAX_IMAGE_BYTES + 1), {
+              filename: 'big.png',
+              contentType: 'image/png',
+            }),
+          400,
+        );
+
+        expect(response.body.message).toBe('Invalid image size');
+      });
+
+      it('it should return 404 when uploading to a missing entity', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .post('/api/resource/999999/image')
+            .attach('file', Buffer.from('fake-image'), {
+              filename: 'photo.png',
+              contentType: 'image/png',
+            }),
+          404,
+        );
+      });
+
+      it('it should return 404 when deleting an image of a missing entity', async () => {
+        await expectError(
+          request(app.getHttpServer()).delete('/api/resource/999999/image'),
+          404,
+        );
+      });
+
+      it('it should return 400 when image id is not numeric', async () => {
+        await expectError(
+          request(app.getHttpServer())
+            .post('/api/resource/abc/image')
+            .attach('file', Buffer.from('fake-image'), {
+              filename: 'photo.png',
+              contentType: 'image/png',
+            }),
+          400,
+        );
       });
     });
 
     describe('DELETE', () => {
-      it('it should return 204 code', async () => {
+      it('it should return 204 when entity doesnt exist', async () => {
         await request(app.getHttpServer())
-          .delete('/api/resource/1')
+          .delete('/api/resource/999999')
           .expect(204);
+      });
+
+      it('it should return 400 when id is not numeric', async () => {
+        await expectError(
+          request(app.getHttpServer()).delete('/api/resource/abc'),
+          400,
+        );
+      });
+
+      it('it should return 204 code', async () => {
+        const created = await request(app.getHttpServer())
+          .post('/api/resource')
+          .send(buildCreateEntityDto({ name: 'Para borrar' }))
+          .expect(201);
+
+        await request(app.getHttpServer())
+          .delete(`/api/resource/${created.body.id}`)
+          .expect(204);
+
+        await expectError(
+          request(app.getHttpServer()).get(`/api/resource/${created.body.id}`),
+          404,
+        );
       });
     });
   });

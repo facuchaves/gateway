@@ -28,7 +28,10 @@ export class EntityDto {
   contact: ContactDto;
 
   @ApiPropertyOptional({
-    example: 'http://127.0.0.1:8080/uploads/entities/1/a.png',
+    nullable: true,
+    example: null,
+    description:
+      'URL publica generada al subir la imagen. Queda en null si la entidad no tiene archivo.',
   })
   imageUrl?: string | null;
 }
