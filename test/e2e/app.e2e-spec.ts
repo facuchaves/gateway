@@ -24,6 +24,7 @@ describe('AppController (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    app.enableCors();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
 
@@ -50,6 +51,14 @@ describe('AppController (e2e)', () => {
         await request(app.getHttpServer()).get('/api/resource').expect(200);
       });
 
+      it('it should allow local React origin', async () => {
+        const response = await request(app.getHttpServer())
+          .get('/api/resource')
+          .set('Origin', 'http://localhost:5173');
+
+        expect(response.headers['access-control-allow-origin']).toBe('*');
+      });
+
       it('it should return the full model', async () => {
         const response = await request(app.getHttpServer()).get(
           '/api/resource',
@@ -70,6 +79,21 @@ describe('AppController (e2e)', () => {
           .post('/api/resource')
           .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
           .expect(201);
+      });
+
+      it('it should return the full model and numeric id', async () => {
+        const response = await request(app.getHttpServer())
+          .post('/api/resource')
+          .send(buildCreateEntityDto({ name: 'Contrato', score: 21 }));
+
+        expect(response.body).toMatchObject({
+          name: 'Contrato',
+          score: 21,
+          active: true,
+          status: 'ACTIVE',
+        });
+        expect(typeof response.body.id).toBe('number');
+        expect(response.body.entity_id).toBeUndefined();
       });
 
       it('it should return 400 on bad params', async () => {
