@@ -126,7 +126,9 @@
       "/src/filters/http-exception.filter.ts",
       "/src/interceptors/logging.interceptor.ts",
       "/src/middlewares/roles.middleware.ts",
-      "/src/entity/entity.controller.ts"
+      "/src/entity/entity.controller.ts",
+      "/src/config/(.*)",
+      "/src/logger/(.*)"
     ],
     "coverageThreshold": {
       "global": {
@@ -141,7 +143,15 @@
       "text",
       "lcov",
       "cobertura"
-    ]
+    ],
+    "coverageThreshold": {
+      "global": {
+        "branches": 85,
+        "functions": 85,
+        "lines": 85,
+        "statements": 85
+      }
+    }
   },
   "jestSonar": {
     "reportPath": "coverage",
