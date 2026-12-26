@@ -33,7 +33,7 @@ If coverage is below 85%:
 2. Re-run coverage.
 3. Do not lower the threshold to make the build pass.
 
-Cover the logic that can break: services, mappers, storage, guards, pipes, hooks, and UI state. Prefer unit tests for branches and integration/e2e tests for the public contract.
+Cover the logic that can break: controllers, services, repositories, mappers, storage, guards, pipes, decorators, hooks, and UI state. Prefer unit tests for branches and integration/e2e tests for the public contract.
 
 ## Files that do not need tests
 
@@ -42,11 +42,10 @@ Exclude these from coverage. They have no business logic, or they are already pr
 - App bootstrap: `main.ts`, `index`, `App.tsx` wiring
 - Nest modules and React providers/config shells
 - DTOs, entities, enums, and TypeScript-only types
-- Thin repository wrappers around the ORM
-- Param decorators
 - Config and logger setup
 - Demo Nest helpers that are not product behavior: exception filter, logging interceptor, roles middleware
-- HTTP controllers and route screens when e2e already covers the contract
+
+Controllers, repositories, and param decorators must be tested and counted in coverage.
 
 Do not exclude a file just to inflate the number. If a file has conditions, mapping, or side effects, test it.
 

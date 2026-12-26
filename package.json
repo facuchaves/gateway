@@ -103,14 +103,11 @@
       "!src/**/*.module.ts",
       "!src/**/dtos/**",
       "!src/**/entities/**",
-      "!src/**/*.repository.ts",
-      "!src/decorators/**",
       "!src/config/**",
       "!src/logger/**",
       "!src/filters/http-exception.filter.ts",
       "!src/interceptors/logging.interceptor.ts",
-      "!src/middlewares/roles.middleware.ts",
-      "!src/entity/entity.controller.ts"
+      "!src/middlewares/roles.middleware.ts"
     ],
     "coverageDirectory": "coverage",
     "testEnvironment": "node",
@@ -118,17 +115,13 @@
       "/node_modules/",
       "/src/main.ts",
       "/src/(.*).module.ts",
-      "/src/(.*)/(.*).(module|constans|repository).ts",
+      "/src/(.*)/(.*).(module|constans).ts",
       "/src/(.*)/(dtos|entities)",
-      "/src/decorators/(.*)",
       "/src/config/(.*)",
       "/src/logger/(.*)",
       "/src/filters/http-exception.filter.ts",
       "/src/interceptors/logging.interceptor.ts",
-      "/src/middlewares/roles.middleware.ts",
-      "/src/entity/entity.controller.ts",
-      "/src/config/(.*)",
-      "/src/logger/(.*)"
+      "/src/middlewares/roles.middleware.ts"
     ],
     "coverageThreshold": {
       "global": {

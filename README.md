@@ -86,7 +86,7 @@ yarn lint
 yarn typecheck
 ```
 
-Los tests usan SQLite en memoria. El coverage de unit e integration tiene que quedar por encima de 85%. No se miden bootstrap, modules, DTOs, entities, repository, decorators, config, logger ni los helpers de demo de Nest.
+Los tests usan SQLite en memoria. El coverage de unit e integration tiene que quedar por encima de 85%. Se miden controller, repository y decorators. No se miden bootstrap, modules, DTOs, entities, config, logger ni los helpers de demo de Nest.
 
 ## Qué no versionar
 

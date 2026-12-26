@@ -198,7 +198,8 @@ export class EntityController {
   })
   @ApiOperation({
     summary: 'Subir imagen de la entidad',
-    description: 'Recibe multipart/form-data con el campo file.',
+    description:
+      'Recibe multipart/form-data con el campo file. La respuesta trae imageUrl con la ruta real del archivo subido.',
   })
   async uploadEntityImage(
     @Param('resourceId', ParseIntPipe) entityId: number,
