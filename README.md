@@ -78,12 +78,13 @@ La entidad expone `imageUrl`. `POST /api/resource/:id/image` recibe `multipart/f
 
 ```bash
 yarn test
+yarn test --coverage
 yarn test:e2e
 yarn lint
 yarn typecheck
 ```
 
-Los tests usan SQLite en memoria.
+Los tests usan SQLite en memoria. El coverage de unit e integration tiene que quedar por encima de 85%. No se miden bootstrap, modules, DTOs, entities, repository, decorators, config, logger ni los helpers de demo de Nest.
 
 ## Qué no versionar
 
