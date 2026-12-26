@@ -92,11 +92,49 @@ describe('EntityService (unit)', () => {
 
       expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
+
+    it('should store omitted optional fields as null', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        description: 'old',
+        dueDate: '2026-01-01',
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.replaceEntityById(2, {
+        name: 'New',
+        score: 40,
+        active: false,
+        status: EntityStatus.ARCHIVED,
+        contact: { email: 'new@example.com' },
+      });
+
+      expect(result).toMatchObject({
+        description: null,
+        dueDate: null,
+        contact: { email: 'new@example.com', phone: null },
+      });
+    });
   });
 
   describe('patchEntityById', () => {
     it('should reject an empty patch', async () => {
       await expect(service.patchEntityById(1, {})).rejects.toThrow();
+    });
+
+    it('should reject a patch with only undefined fields', async () => {
+      await expect(
+        service.patchEntityById(1, { name: undefined }),
+      ).rejects.toThrow();
+    });
+
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(
+        service.patchEntityById(99, { active: false }),
+      ).rejects.toThrow();
     });
 
     it('should update only one field', async () => {
@@ -110,6 +148,76 @@ describe('EntityService (unit)', () => {
 
       expect(result.active).toBe(false);
       expect(result.name).toBe('B');
+    });
+
+    it('should update every writable field', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { ...storedEntity.contact },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        name: 'C',
+        score: 3,
+        description: 'patched',
+        active: false,
+        status: EntityStatus.ACTIVE,
+        dueDate: '2026-06-01',
+        contact: { email: 'c@example.com', phone: '222' },
+      });
+
+      expect(result).toMatchObject({
+        name: 'C',
+        score: 3,
+        description: 'patched',
+        active: false,
+        status: EntityStatus.ACTIVE,
+        dueDate: '2026-06-01',
+        contact: { email: 'c@example.com', phone: '222' },
+      });
+    });
+
+    it('should keep the current phone when contact omits it', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        contact: { email: 'keep@example.com' },
+      });
+
+      expect(result.contact).toEqual({
+        email: 'keep@example.com',
+        phone: '111',
+      });
+    });
+
+    it('should keep the current email when contact omits it', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.patchEntityById(2, {
+        contact: { phone: '333' } as any,
+      });
+
+      expect(result.contact).toEqual({
+        email: 'b@example.com',
+        phone: '333',
+      });
+    });
+  });
+
+  describe('deleteEntityById', () => {
+    it('should delete the entity', async () => {
+      await service.deleteEntityById(2);
+
+      expect(repo.delete).toHaveBeenCalledWith(2);
     });
   });
 });
