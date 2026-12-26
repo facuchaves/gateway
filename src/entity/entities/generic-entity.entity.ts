@@ -27,4 +27,7 @@ export class GenericEntity {
 
   @Column(() => Contact)
   contact: Contact;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  imageKey: string | null;
 }

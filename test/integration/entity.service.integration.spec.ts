@@ -7,6 +7,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
+import { STORAGE_ADAPTER } from '../../src/storage/storage.adapter';
+import { createStorageAdapter } from '../../src/storage/storage.factory';
 
 describe('Entity Service(Integration)', () => {
   let service: EntityService;
@@ -26,7 +28,14 @@ describe('Entity Service(Integration)', () => {
         }),
         TypeOrmModule.forFeature([GenericEntity]),
       ],
-      providers: [EntityService, GenericEntityRepository],
+      providers: [
+        EntityService,
+        GenericEntityRepository,
+        {
+          provide: STORAGE_ADAPTER,
+          useFactory: createStorageAdapter,
+        },
+      ],
     }).compile();
 
     service = moduleRef.get<EntityService>(EntityService);
@@ -133,6 +142,23 @@ describe('Entity Service(Integration)', () => {
       await expect(
         service.patchEntityById(created.id as number, {}),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('Image', () => {
+    it('should upload and delete an image', async () => {
+      const created = await service.createEntity(buildCreateEntityDto());
+      const uploaded = await service.uploadEntityImage(created.id as number, {
+        buffer: Buffer.from('fake-image'),
+        mimetype: 'image/png',
+        originalname: 'photo.png',
+        size: 10,
+      });
+
+      expect(uploaded.imageUrl).toContain(`entities/${created.id}/`);
+
+      const deleted = await service.deleteEntityImage(created.id as number);
+      expect(deleted.imageUrl).toBeNull();
     });
   });
 

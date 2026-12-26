@@ -1,6 +1,7 @@
 import { GenericEntity } from './entities/generic-entity.entity';
 import { EntityDto } from './dtos/entity.dto';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
+import { StorageAdapter } from '../storage/storage.adapter';
 
 function toDateOnly(value: string | Date | null | undefined): string | null {
   if (!value) {
@@ -13,7 +14,7 @@ function toDateOnly(value: string | Date | null | undefined): string | null {
 }
 
 export class EntityMapper {
-  static toDto(entity: GenericEntity): EntityDto {
+  static toDto(entity: GenericEntity, storage?: StorageAdapter): EntityDto {
     return {
       id: entity.id,
       name: entity.name,
@@ -26,11 +27,16 @@ export class EntityMapper {
         email: entity.contact?.email,
         phone: entity.contact?.phone ?? null,
       },
+      imageUrl:
+        entity.imageKey && storage ? storage.getUrl(entity.imageKey) : null,
     };
   }
 
-  static toDtoList(entities: GenericEntity[]): EntityDto[] {
-    return entities.map(EntityMapper.toDto);
+  static toDtoList(
+    entities: GenericEntity[],
+    storage?: StorageAdapter,
+  ): EntityDto[] {
+    return entities.map((entity) => EntityMapper.toDto(entity, storage));
   }
 
   static toEntity(dto: CreateEntityRequestDto): Partial<GenericEntity> {

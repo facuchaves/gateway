@@ -27,6 +27,9 @@ Variables:
 - `DDBB_PASSWORD`
 - `DDBB_DATABASE`
 - `PORT` (opcional, default `8080`)
+- `STORAGE_DRIVER` (default `local`)
+- `STORAGE_LOCAL_PATH` (default `uploads`)
+- `STORAGE_PUBLIC_BASE_URL` (default `http://127.0.0.1:8080/uploads`)
 
 No versiones `.env`, `.env.local` ni secretos.
 
@@ -69,6 +72,8 @@ El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo.
 
 `PATCH /api/resource/:id` actualiza solo los campos enviados. Un body vacío responde 400.
 
+La entidad expone `imageUrl`. `POST /api/resource/:id/image` recibe `multipart/form-data` y `DELETE /api/resource/:id/image` borra la imagen. En local los archivos van a disco.
+
 ## Tests
 
 ```bash
@@ -84,5 +89,6 @@ Los tests usan SQLite en memoria.
 
 - `.env`
 - `.env.local`
+- `uploads/`
 - logs
 - cualquier secreto

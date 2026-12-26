@@ -1,11 +1,13 @@
 import { EntityService } from '../../src/entity/entity.service';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
+import { StorageAdapter } from '../../src/storage/storage.adapter';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('EntityService (unit)', () => {
   let service: EntityService;
   let repo: jest.Mocked<GenericEntityRepository>;
+  let storage: jest.Mocked<StorageAdapter>;
 
   const storedEntity = {
     id: 2,
@@ -16,6 +18,7 @@ describe('EntityService (unit)', () => {
     status: EntityStatus.DRAFT,
     dueDate: null,
     contact: { email: 'b@example.com', phone: null },
+    imageKey: null,
   };
 
   beforeEach(() => {
@@ -28,7 +31,13 @@ describe('EntityService (unit)', () => {
       delete: jest.fn(),
     } as unknown as jest.Mocked<GenericEntityRepository>;
 
-    service = new EntityService(repo);
+    storage = {
+      save: jest.fn(),
+      delete: jest.fn(),
+      getUrl: jest.fn((key) => `http://storage.local/${key}`),
+    };
+
+    service = new EntityService(repo, storage);
     jest.clearAllMocks();
   });
 
@@ -110,6 +119,19 @@ describe('EntityService (unit)', () => {
 
       expect(result.active).toBe(false);
       expect(result.name).toBe('B');
+    });
+  });
+
+  describe('uploadEntityImage', () => {
+    it('should reject an unsupported type', async () => {
+      await expect(
+        service.uploadEntityImage(2, {
+          buffer: Buffer.from('nope'),
+          mimetype: 'text/plain',
+          originalname: 'notes.txt',
+          size: 4,
+        }),
+      ).rejects.toThrow();
     });
   });
 });

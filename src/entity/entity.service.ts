@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,16 +10,34 @@ import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
 import { PatchEntityRequestDto } from './dtos/patch-entity-request.dto';
 import { EntityDto } from './dtos/entity.dto';
 import { EntityMapper } from './entity.mapper';
+import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage.adapter';
 
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+export interface UploadedImageFile {
+  buffer: Buffer;
+  mimetype: string;
+  originalname: string;
+  size: number;
+}
 
 @Injectable()
 export class EntityService {
   constructor(
     private readonly genericEntityRepository: GenericEntityRepository,
+    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
+  private map(entity) {
+    return EntityMapper.toDto(entity, this.storage);
+  }
+
   async getAllEntities(): Promise<EntityDto[]> {
-    return EntityMapper.toDtoList(await this.genericEntityRepository.find());
+    return EntityMapper.toDtoList(
+      await this.genericEntityRepository.find(),
+      this.storage,
+    );
   }
 
   async getEntityById(id: number): Promise<EntityDto> {
@@ -28,7 +47,7 @@ export class EntityService {
       throw new NotFoundException(`Entity with id ${id} not found`);
     }
 
-    return EntityMapper.toDto(entity);
+    return this.map(entity);
   }
 
   async createEntity(
@@ -38,7 +57,7 @@ export class EntityService {
       EntityMapper.toEntity(createEntityRequestDto),
     );
     const savedEntity = await this.genericEntityRepository.save(entity);
-    return EntityMapper.toDto(savedEntity);
+    return this.map(savedEntity);
   }
 
   async replaceEntityById(
@@ -63,7 +82,7 @@ export class EntityService {
     };
 
     const savedEntity = await this.genericEntityRepository.save(entity);
-    return EntityMapper.toDto(savedEntity);
+    return this.map(savedEntity);
   }
 
   async patchEntityById(
@@ -117,10 +136,61 @@ export class EntityService {
     }
 
     const savedEntity = await this.genericEntityRepository.save(entity);
-    return EntityMapper.toDto(savedEntity);
+    return this.map(savedEntity);
+  }
+
+  async uploadEntityImage(
+    id: number,
+    file: UploadedImageFile,
+  ): Promise<EntityDto> {
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+    if (!ALLOWED_IMAGE_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException('Unsupported image type');
+    }
+    if (!file.buffer?.length || file.size > MAX_IMAGE_BYTES) {
+      throw new BadRequestException('Invalid image size');
+    }
+
+    const entity = await this.genericEntityRepository.findOne(id);
+    if (!entity) {
+      throw new NotFoundException(`Entity with id ${id} not found`);
+    }
+
+    if (entity.imageKey) {
+      await this.storage.delete(entity.imageKey);
+    }
+
+    const extension = file.mimetype.split('/')[1];
+    const key = `entities/${id}/${Date.now()}.${extension}`;
+    await this.storage.save(key, file.buffer, file.mimetype);
+    entity.imageKey = key;
+
+    const savedEntity = await this.genericEntityRepository.save(entity);
+    return this.map(savedEntity);
+  }
+
+  async deleteEntityImage(id: number): Promise<EntityDto> {
+    const entity = await this.genericEntityRepository.findOne(id);
+    if (!entity) {
+      throw new NotFoundException(`Entity with id ${id} not found`);
+    }
+
+    if (entity.imageKey) {
+      await this.storage.delete(entity.imageKey);
+      entity.imageKey = null;
+      await this.genericEntityRepository.save(entity);
+    }
+
+    return this.map(entity);
   }
 
   async deleteEntityById(id: number): Promise<void> {
+    const entity = await this.genericEntityRepository.findOne(id);
+    if (entity?.imageKey) {
+      await this.storage.delete(entity.imageKey);
+    }
     await this.genericEntityRepository.delete(id);
   }
 }

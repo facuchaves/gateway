@@ -13,16 +13,19 @@ import {
   Put,
   Session,
   SetMetadata,
+  UploadedFile,
   UseFilters,
   UseGuards,
   UseInterceptors,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CacheInterceptor, CacheKey, CacheTTL } from '@nestjs/cache-manager';
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConsumes,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiHeader,
@@ -46,6 +49,7 @@ import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
 import { PatchEntityRequestDto } from './dtos/patch-entity-request.dto';
+import { UploadedImageFile } from './entity.service';
 
 @ApiTags('resource')
 @Controller('api/resource')
@@ -165,6 +169,50 @@ export class EntityController {
     @Body() entityDto: PatchEntityRequestDto,
   ): Promise<EntityDto> {
     return this.service.patchEntityById(entityId, entityDto);
+  }
+
+  @Post(':resourceId/image')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @ApiOkResponse({ type: EntityDto })
+  @ApiBadRequestResponse({
+    description: 'Si falta el archivo, el tipo no es valido o supera el tamano.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Si no existe la entidad con ese id.',
+  })
+  @ApiOperation({
+    summary: 'Subir imagen de la entidad',
+    description: 'Recibe multipart/form-data con el campo file.',
+  })
+  async uploadEntityImage(
+    @Param('resourceId', ParseIntPipe) entityId: number,
+    @UploadedFile() file: UploadedImageFile,
+  ): Promise<EntityDto> {
+    return this.service.uploadEntityImage(entityId, file);
+  }
+
+  @Delete(':resourceId/image')
+  @ApiOkResponse({ type: EntityDto })
+  @ApiNotFoundResponse({
+    description: 'Si no existe la entidad con ese id.',
+  })
+  @ApiOperation({
+    summary: 'Borrar imagen de la entidad',
+    description: 'Elimina la imagen asociada y deja imageUrl en null.',
+  })
+  async deleteEntityImage(
+    @Param('resourceId', ParseIntPipe) entityId: number,
+  ): Promise<EntityDto> {
+    return this.service.deleteEntityImage(entityId);
   }
 
   @Delete(':resourceId')

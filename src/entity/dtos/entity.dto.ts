@@ -26,4 +26,7 @@ export class EntityDto {
 
   @ApiProperty({ type: ContactDto })
   contact: ContactDto;
+
+  @ApiPropertyOptional({ example: 'http://127.0.0.1:8080/uploads/entities/1/a.png' })
+  imageUrl?: string | null;
 }
