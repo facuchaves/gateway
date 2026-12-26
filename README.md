@@ -86,7 +86,14 @@ yarn lint
 yarn typecheck
 ```
 
-Los tests usan SQLite en memoria. El coverage de unit e integration tiene que quedar por encima de 85%. Se miden controller, repository y decorators. No se miden bootstrap, modules, DTOs, entities, config, logger ni los helpers de demo de Nest.
+`yarn test:e2e` levanta Nest en el test y usa SQLite en memoria. La misma suite puede pegarle a una API ya levantada:
+
+```bash
+E2E_BASE_URL=http://127.0.0.1:8080 yarn test:e2e:live
+E2E_BASE_URL=https://api.tudominio.com yarn test:e2e:live
+```
+
+Los e2e siembran y limpian datos por HTTP. El coverage de unit e integration tiene que quedar por encima de 85%. Se miden controller, repository y decorators. No se miden bootstrap, modules, DTOs, entities, config, logger ni los helpers de demo de Nest.
 
 ## Qué no versionar
 
