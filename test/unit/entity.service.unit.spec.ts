@@ -80,5 +80,47 @@ describe('EntityService (unit)', () => {
 
       expect(repo.save).not.toHaveBeenCalled();
     });
+
+    it('should update an existing entity and normalize phone', async () => {
+      repo.create.mockImplementation((value) => value as any);
+      repo.preload.mockResolvedValue({ ...storedEntity, name: 'New' } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.updateEntityById(2, {
+        ...storedEntity,
+        name: 'New',
+        contact: { email: 'new@example.com' },
+      } as any);
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contact: { email: 'new@example.com', phone: null },
+        }),
+      );
+      expect(result.name).toBe('New');
+    });
+
+    it('should keep contact undefined when the body omits it', async () => {
+      repo.create.mockImplementation((value) => value as any);
+      repo.preload.mockResolvedValue({ ...storedEntity } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      await service.updateEntityById(2, {
+        ...storedEntity,
+        contact: undefined,
+      } as any);
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ contact: undefined }),
+      );
+    });
+  });
+
+  describe('deleteEntityById', () => {
+    it('should delete the entity', async () => {
+      await service.deleteEntityById(2);
+
+      expect(repo.delete).toHaveBeenCalledWith(2);
+    });
   });
 });
