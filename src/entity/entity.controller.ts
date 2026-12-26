@@ -8,6 +8,7 @@ import {
   Logger,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
   Session,
@@ -138,6 +139,32 @@ export class EntityController {
     @Body() entityDto: ReplaceEntityRequestDto,
   ): Promise<EntityDto> {
     return this.service.replaceEntityById(entityId, entityDto);
+  }
+
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @Patch(':resourceId')
+  @ApiParam({
+    name: 'resourceId',
+    required: true,
+    description: 'Entity id to patch',
+  })
+  @ApiBody({ type: PatchEntityRequestDto })
+  @ApiOkResponse({ type: EntityDto })
+  @ApiBadRequestResponse({
+    description: 'Si el body esta vacio o un campo es invalido.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Si no existe la entidad con ese id.',
+  })
+  @ApiOperation({
+    summary: 'Edicion parcial de entidad',
+    description: 'Actualiza solo los campos enviados. El id viaja solo en el path.',
+  })
+  async patchEntity(
+    @Param('resourceId', ParseIntPipe) entityId: number,
+    @Body() entityDto: PatchEntityRequestDto,
+  ): Promise<EntityDto> {
+    return this.service.patchEntityById(entityId, entityDto);
   }
 
   @Delete(':resourceId')

@@ -67,6 +67,8 @@ El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo.
 
 `PUT /api/resource/:id` reemplaza la entidad completa. El body usa el DTO de replace, sin `id`.
 
+`PATCH /api/resource/:id` actualiza solo los campos enviados. Un body vacío responde 400.
+
 ## Tests
 
 ```bash
