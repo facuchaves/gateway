@@ -92,5 +92,37 @@ describe('EntityService (unit)', () => {
 
       expect(result).toMatchObject({ id: 2, name: 'New', score: 40 });
     });
+
+    it('should store omitted optional fields as null', async () => {
+      repo.findOne.mockResolvedValue({
+        ...storedEntity,
+        description: 'old',
+        dueDate: '2026-01-01',
+        contact: { email: 'b@example.com', phone: '111' },
+      } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      const result = await service.replaceEntityById(2, {
+        name: 'New',
+        score: 40,
+        active: false,
+        status: EntityStatus.ARCHIVED,
+        contact: { email: 'new@example.com' },
+      });
+
+      expect(result).toMatchObject({
+        description: null,
+        dueDate: null,
+        contact: { email: 'new@example.com', phone: null },
+      });
+    });
+  });
+
+  describe('deleteEntityById', () => {
+    it('should delete the entity', async () => {
+      await service.deleteEntityById(2);
+
+      expect(repo.delete).toHaveBeenCalledWith(2);
+    });
   });
 });
