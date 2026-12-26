@@ -2,9 +2,31 @@ import { GenericEntity } from './entities/generic-entity.entity';
 import { EntityDto } from './dtos/entity.dto';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
 
+function toDateOnly(value: string | Date | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  return String(value).slice(0, 10);
+}
+
 export class EntityMapper {
   static toDto(entity: GenericEntity): EntityDto {
-    return { ...entity };
+    return {
+      id: entity.id,
+      name: entity.name,
+      score: entity.score,
+      description: entity.description ?? null,
+      active: Boolean(entity.active),
+      status: entity.status,
+      dueDate: toDateOnly(entity.dueDate),
+      contact: {
+        email: entity.contact?.email,
+        phone: entity.contact?.phone ?? null,
+      },
+    };
   }
 
   static toDtoList(entities: GenericEntity[]): EntityDto[] {
@@ -12,6 +34,12 @@ export class EntityMapper {
   }
 
   static toEntity(dto: CreateEntityRequestDto): Partial<GenericEntity> {
-    return { ...dto };
+    return {
+      ...dto,
+      contact: {
+        email: dto.contact.email,
+        phone: dto.contact.phone ?? null,
+      },
+    };
   }
 }

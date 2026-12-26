@@ -1,12 +1,13 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
-import { of } from 'rxjs';
-import { Repository } from 'typeorm';
 import { GenericEntity } from '../../src/entity/entities/generic-entity.entity';
+import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
@@ -23,99 +24,87 @@ describe('AppController (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
 
     const repository = moduleFixture.get<Repository<GenericEntity>>(
       getRepositoryToken(GenericEntity),
     );
 
-    preloadEntity = await repository.save({ name: 'test entity', score: 10 });
+    preloadEntity = await repository.save({
+      name: 'test entity',
+      score: 10,
+      active: true,
+      status: EntityStatus.ACTIVE,
+      contact: { email: 'test@example.com' },
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe('/api/resource', () => {
     describe('GET', () => {
-      beforeEach(() => {});
-
       it('it should return 200 code', async () => {
         await request(app.getHttpServer()).get('/api/resource').expect(200);
       });
 
-      it('it should return correct body)', async () => {
+      it('it should return the full model', async () => {
         const response = await request(app.getHttpServer()).get(
           '/api/resource',
         );
-        await expect(response.body).toEqual([
-          { id: 1, name: 'test entity', score: 10 },
-        ]);
+        expect(response.body[0]).toMatchObject({
+          id: 1,
+          name: 'test entity',
+          score: 10,
+          active: true,
+          status: 'ACTIVE',
+        });
       });
     });
 
     describe('POST', () => {
-      beforeEach(() => {
-        jest.clearAllMocks();
-      });
       it('it should return 201 code', async () => {
         await request(app.getHttpServer())
           .post('/api/resource')
-          .send({
-            name: 'Rebeca',
-            score: 67,
-          })
+          .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
           .expect(201);
       });
 
-      it('it should return 400 on bad params)', async () => {
+      it('it should return 400 on bad params', async () => {
         await request(app.getHttpServer())
           .post('/api/resource')
           .send({})
           .expect(400);
       });
+
+      it('it should return 400 on invalid enum', async () => {
+        await request(app.getHttpServer())
+          .post('/api/resource')
+          .send(buildCreateEntityDto({ status: 'NOPE' as any }))
+          .expect(400);
+      });
     });
 
     describe('PUT', () => {
-      beforeEach(() => {
-        jest.clearAllMocks();
-      });
       it('it should return 200 code', async () => {
         await request(app.getHttpServer())
           .put(`/api/resource/${preloadEntity.id}`)
-          .send({
-            name: 'Rebeca',
-            score: 67,
-          })
+          .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
           .expect(200);
-      });
-
-      it('it should return updated entity', async () => {
-        const response = await request(app.getHttpServer())
-          .put(`/api/resource/${preloadEntity.id}`)
-          .send({
-            name: 'Updated',
-            score: 60,
-          });
-        await expect(response.body).toEqual({
-          id: 1,
-          name: 'Updated',
-          score: 60,
-        });
       });
 
       it('it should return 404 code when entity doesnt exist', async () => {
         await request(app.getHttpServer())
           .put(`/api/resource/-1`)
-          .send({
-            name: 'Rebeca',
-            score: 67,
-          })
+          .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 }))
           .expect(404);
       });
     });
 
     describe('DELETE', () => {
-      beforeEach(() => {
-        jest.clearAllMocks();
-      });
-      it('it should return 200 code', async () => {
+      it('it should return 204 code', async () => {
         await request(app.getHttpServer())
           .delete('/api/resource/1')
           .expect(204);

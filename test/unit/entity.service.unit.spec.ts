@@ -1,9 +1,22 @@
 import { EntityService } from '../../src/entity/entity.service';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
+import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
+import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('EntityService (unit)', () => {
   let service: EntityService;
   let repo: jest.Mocked<GenericEntityRepository>;
+
+  const storedEntity = {
+    id: 2,
+    name: 'B',
+    score: 10,
+    description: null,
+    active: true,
+    status: EntityStatus.DRAFT,
+    dueDate: null,
+    contact: { email: 'b@example.com', phone: null },
+  };
 
   beforeEach(() => {
     repo = {
@@ -21,22 +34,22 @@ describe('EntityService (unit)', () => {
 
   describe('getAllEntities', () => {
     it('should return all entities from repository', async () => {
-      repo.find.mockResolvedValue([{ id: 1 }, { id: 2 }] as any);
+      repo.find.mockResolvedValue([storedEntity] as any);
 
       const result = await service.getAllEntities();
 
       expect(repo.find).toHaveBeenCalled();
-      expect(result).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(result[0]).toMatchObject({ id: 2, name: 'B' });
     });
   });
 
   describe('getEntityById', () => {
     it('should return entity when it exists', async () => {
-      repo.findOne.mockResolvedValue({ id: 2, name: 'B' } as any);
+      repo.findOne.mockResolvedValue(storedEntity as any);
 
       const result = await service.getEntityById(2);
 
-      expect(result).toEqual({ id: 2, name: 'B' });
+      expect(result).toMatchObject({ id: 2, name: 'B' });
     });
 
     it('should throw an exception when entity does not exist', async () => {
@@ -48,51 +61,66 @@ describe('EntityService (unit)', () => {
 
   describe('createNewEntity', () => {
     it('should create entity and return it', async () => {
-      const dto = { name: 'Test', score: 5 };
-
-      repo.create.mockReturnValue(dto as any);
-      repo.save.mockResolvedValue({ id: 10, ...dto });
+      const dto = buildCreateEntityDto({ name: 'Test', score: 5 });
+      repo.save.mockResolvedValue({ id: 10, ...dto } as any);
 
       const result = await service.createEntity(dto);
 
-      expect(result).toEqual({ id: 10, ...dto });
+      expect(result).toMatchObject({ id: 10, name: 'Test', score: 5 });
     });
   });
 
   describe('updateEntityById', () => {
     it('should throw an exception when entity does not exist', async () => {
-      repo.create.mockReturnValue({ name: 'New', score: 50 } as any);
       repo.preload.mockResolvedValue(undefined as any);
 
       await expect(
-        service.updateEntityById(1, {
-          name: 'New',
-          score: 50,
-        }),
+        service.updateEntityById(1, buildCreateEntityDto({ name: 'New' }) as any),
       ).rejects.toThrow();
 
       expect(repo.save).not.toHaveBeenCalled();
     });
 
-    it('should update an existing entity', async () => {
-      repo.create.mockReturnValue({ name: 'New', score: 50 } as any);
-      repo.preload.mockResolvedValue({ id: 1, name: 'New', score: 50 } as any);
-      repo.save.mockResolvedValue({ id: 1, name: 'New', score: 50 } as any);
+    it('should update an existing entity and normalize phone', async () => {
+      repo.create.mockImplementation((value) => value as any);
+      repo.preload.mockResolvedValue({ ...storedEntity, name: 'New' } as any);
+      repo.save.mockImplementation(async (value) => value as any);
 
-      const result = await service.updateEntityById(1, {
+      const result = await service.updateEntityById(2, {
+        ...storedEntity,
         name: 'New',
-        score: 50,
-      });
+        contact: { email: 'new@example.com' },
+      } as any);
 
-      expect(result).toEqual({ id: 1, name: 'New', score: 50 });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contact: { email: 'new@example.com', phone: null },
+        }),
+      );
+      expect(result.name).toBe('New');
+    });
+
+    it('should keep contact undefined when the body omits it', async () => {
+      repo.create.mockImplementation((value) => value as any);
+      repo.preload.mockResolvedValue({ ...storedEntity } as any);
+      repo.save.mockImplementation(async (value) => value as any);
+
+      await service.updateEntityById(2, {
+        ...storedEntity,
+        contact: undefined,
+      } as any);
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ contact: undefined }),
+      );
     });
   });
 
   describe('deleteEntityById', () => {
     it('should delete the entity', async () => {
-      await service.deleteEntityById(1);
+      await service.deleteEntityById(2);
 
-      expect(repo.delete).toHaveBeenCalledWith(1);
+      expect(repo.delete).toHaveBeenCalledWith(2);
     });
   });
 });

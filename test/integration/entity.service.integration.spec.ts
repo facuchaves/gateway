@@ -1,20 +1,21 @@
 import { EntityService } from '../../src/entity/entity.service';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { GenericEntity } from '../../src/entity/entities/generic-entity.entity';
 import { EntityDto } from '../../src/entity/dtos/entity.dto';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { GenericEntityRepository } from '../../src/entity/entity.repository';
-import { CreateEntityRequestDto } from '../../src/entity/dtos/create-entity-request.dto';
+import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
+import { buildCreateEntityDto } from '../helpers/entity.fixture';
 
 describe('Entity Service(Integration)', () => {
   let service: EntityService;
   let repository: GenericEntityRepository;
   let loadedEntity: EntityDto;
-  let dataSource: DataSource;
+  let moduleRef: TestingModule;
 
   beforeAll(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot({
           type: 'better-sqlite3',
@@ -28,19 +29,21 @@ describe('Entity Service(Integration)', () => {
       providers: [EntityService, GenericEntityRepository],
     }).compile();
 
-    service = module.get<EntityService>(EntityService);
-    repository = module.get<GenericEntityRepository>(GenericEntityRepository);
+    service = moduleRef.get<EntityService>(EntityService);
+    repository = moduleRef.get<GenericEntityRepository>(
+      GenericEntityRepository,
+    );
 
-    const preLoadEntity: CreateEntityRequestDto = {
-      name: 'Pre-Loaded Entity Name',
-      score: 10,
-    };
-    const response: EntityDto = await service.createEntity(preLoadEntity);
+    loadedEntity = await service.createEntity(
+      buildCreateEntityDto({
+        name: 'Pre-Loaded Entity Name',
+        score: 10,
+      }),
+    );
+  });
 
-    loadedEntity = {
-      ...preLoadEntity,
-      ...response,
-    };
+  afterAll(async () => {
+    await moduleRef.close();
   });
 
   it('should be defined', () => {
@@ -67,81 +70,47 @@ describe('Entity Service(Integration)', () => {
   });
 
   describe('Create', () => {
-    it('should create new entity', async () => {
-      const entity: CreateEntityRequestDto = {
-        name: 'Pepe test',
-        score: 58,
-      };
+    it('should create new entity with the full model', async () => {
+      const entity = buildCreateEntityDto();
+      const created = await service.createEntity(entity);
+      const fetched = await service.getEntityById(created.id as number);
 
-      const createGenericEntityResponseDto: EntityDto =
-        await service.createEntity(entity);
-      const createdEntity = await service.getEntityById(
-        createGenericEntityResponseDto.id as number,
-      );
-
-      expect(createdEntity).toEqual({
-        ...createGenericEntityResponseDto,
-        ...entity,
+      expect(fetched).toEqual(created);
+      expect(created).toMatchObject({
+        name: entity.name,
+        score: entity.score,
+        active: true,
+        status: EntityStatus.ACTIVE,
+        dueDate: '2026-12-31',
       });
     });
   });
 
   describe('Update', () => {
     it('should update existing entity', async () => {
-      const entity: CreateEntityRequestDto = {
-        name: 'Pepe test',
-        score: 58,
-      };
+      const created = await service.createEntity(buildCreateEntityDto());
 
-      const createGenericEntityResponseDto: EntityDto =
-        await service.createEntity(entity);
+      await service.updateEntityById(created.id as number, {
+        ...created,
+        name: 'Pepe test editado',
+      });
 
-      await service.updateEntityById(
-        createGenericEntityResponseDto.id as number,
-        {
-          name: 'Pepe test editado',
-        } as EntityDto,
-      );
-
-      const updatedEntity = await service.getEntityById(
-        createGenericEntityResponseDto.id as number,
-      );
-
+      const updatedEntity = await service.getEntityById(created.id as number);
       expect(updatedEntity.name).toEqual('Pepe test editado');
     });
 
     it('should throw exception updating non-existing entity', async () => {
-      const entity: EntityDto = {
-        name: 'Pepe test',
-        score: 58,
-      };
-
-      const nonExitingEntityId = -1;
-
       await expect(
-        service.updateEntityById(nonExitingEntityId, entity),
+        service.updateEntityById(-1, buildCreateEntityDto() as EntityDto),
       ).rejects.toThrow();
     });
   });
 
   describe('Delete', () => {
     it('should delete from database entity', async () => {
-      const entity: CreateEntityRequestDto = {
-        name: 'Pepe test',
-        score: 58,
-      };
-
-      const createGenericEntityResponseDto: EntityDto =
-        await service.createEntity(entity);
-
-      await service.deleteEntityById(
-        createGenericEntityResponseDto.id as number,
-      );
-
-      const res = await repository.findOne(
-        createGenericEntityResponseDto.id as number,
-      );
-
+      const created = await service.createEntity(buildCreateEntityDto());
+      await service.deleteEntityById(created.id as number);
+      const res = await repository.findOne(created.id as number);
       expect(res).toBeNull();
     });
   });
