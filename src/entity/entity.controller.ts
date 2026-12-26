@@ -43,6 +43,8 @@ import { LoggingInterceptor } from '../interceptors/logging.interceptor';
 import { Cookies } from '../decorators/cookie.decorator';
 import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { CreateEntityRequestDto } from './dtos/create-entity-request.dto';
+import { ReplaceEntityRequestDto } from './dtos/replace-entity-request.dto';
+import { PatchEntityRequestDto } from './dtos/patch-entity-request.dto';
 
 @ApiTags('resource')
 @Controller('api/resource')
@@ -97,6 +99,7 @@ export class EntityController {
 
   @UsePipes(new ValidationPipe({ transform: true }))
   @Post()
+  @ApiBody({ type: CreateEntityRequestDto })
   @ApiCreatedResponse({ type: EntityDto })
   @ApiBadRequestResponse({
     description: 'Si un parametro no cumple con la especificacion.',
@@ -117,6 +120,7 @@ export class EntityController {
     required: true,
     description: 'Entity id to update',
   })
+  @ApiBody({ type: ReplaceEntityRequestDto })
   @ApiOkResponse({ type: EntityDto })
   @ApiBadRequestResponse({
     description: 'Si el user con ese id no existe.',
