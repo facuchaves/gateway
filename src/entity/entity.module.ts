@@ -1,6 +1,7 @@
 import { Logger, Module } from '@nestjs/common';
 import { CacheModule } from '@nestjs/cache-manager';
 import { EntityController } from './entity.controller';
+import { DemoController } from '../demo/demo.controller';
 import { EntityService } from './entity.service';
 //import * as redisStore from 'cache-manager-redis-store';
 import { ConfigModule } from '@nestjs/config';
@@ -23,7 +24,7 @@ import { createStorageAdapter } from '../storage/storage.factory';
     // })
     TypeOrmModule.forFeature([GenericEntity]),
   ],
-  controllers: [EntityController],
+  controllers: [EntityController, DemoController],
   providers: [
     EntityService,
     Logger,

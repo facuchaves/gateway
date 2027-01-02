@@ -4,6 +4,7 @@ import { GenericEntityRepository } from '../../src/entity/entity.repository';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { StorageAdapter } from '../../src/storage/storage.adapter';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
+import { pngUpload } from '../helpers/image.fixture';
 
 describe('EntityService (unit)', () => {
   let service: EntityService;
@@ -267,6 +268,12 @@ describe('EntityService (unit)', () => {
       });
     });
 
+    it('should reject an empty contact object', async () => {
+      await expect(
+        service.patchEntityById(2, { contact: {} }),
+      ).rejects.toThrow();
+    });
+
     it('should keep the current email when contact omits it', async () => {
       repo.findOne.mockResolvedValue({
         ...storedEntity,
@@ -286,12 +293,7 @@ describe('EntityService (unit)', () => {
   });
 
   describe('uploadEntityImage', () => {
-    const pngFile = {
-      buffer: Buffer.from('png'),
-      mimetype: 'image/png',
-      originalname: 'photo.png',
-      size: 3,
-    };
+    const pngFile = pngUpload();
 
     it('should reject a missing file', async () => {
       await expect(
@@ -342,9 +344,19 @@ describe('EntityService (unit)', () => {
 
       const result = await service.uploadEntityImage(2, pngFile);
 
-      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
       expect(storage.save).toHaveBeenCalled();
+      expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
       expect(result.imageUrl).toContain('entities/2/');
+    });
+
+    it('should delete the new file when saving the entity fails', async () => {
+      repo.findOne.mockResolvedValue({ ...storedEntity } as any);
+      repo.save.mockRejectedValue(new Error('db down'));
+
+      await expect(service.uploadEntityImage(2, pngFile)).rejects.toThrow(
+        'db down',
+      );
+      expect(storage.delete).toHaveBeenCalled();
     });
   });
 
@@ -377,6 +389,13 @@ describe('EntityService (unit)', () => {
       expect(storage.delete).toHaveBeenCalledWith('entities/2/old.png');
       expect(repo.delete).toHaveBeenCalledWith(2);
       expect(cacheManager.reset).toHaveBeenCalled();
+    });
+
+    it('should throw when the entity does not exist', async () => {
+      repo.findOne.mockResolvedValue(undefined as any);
+
+      await expect(service.deleteEntityById(99)).rejects.toThrow();
+      expect(repo.delete).not.toHaveBeenCalled();
     });
   });
 });

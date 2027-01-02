@@ -13,7 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { EntityStatus } from '../entities/entity-status.enum';
-import { ContactDto } from './contact.dto';
+import { PatchContactDto } from './patch-contact.dto';
 
 export class PatchEntityRequestDto {
   @ApiPropertyOptional()
@@ -49,9 +49,9 @@ export class PatchEntityRequestDto {
   @IsDateString()
   dueDate?: string | null;
 
-  @ApiPropertyOptional({ type: ContactDto })
+  @ApiPropertyOptional({ type: PatchContactDto })
   @IsOptional()
   @ValidateNested()
-  @Type(() => ContactDto)
-  contact?: ContactDto;
+  @Type(() => PatchContactDto)
+  contact?: PatchContactDto;
 }
