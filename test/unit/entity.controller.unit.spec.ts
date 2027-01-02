@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Response } from 'express';
 import { EntityController } from '../../src/entity/entity.controller';
 import { EntityService } from '../../src/entity/entity.service';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
@@ -7,7 +7,6 @@ import { buildCreateEntityDto } from '../helpers/entity.fixture';
 describe('EntityController (unit)', () => {
   let controller: EntityController;
   let service: jest.Mocked<EntityService>;
-  let logger: jest.Mocked<Logger>;
 
   const entity = {
     id: 2,
@@ -32,8 +31,7 @@ describe('EntityController (unit)', () => {
       deleteEntityImage: jest.fn(),
       deleteEntityById: jest.fn(),
     } as unknown as jest.Mocked<EntityService>;
-    logger = { log: jest.fn() } as unknown as jest.Mocked<Logger>;
-    controller = new EntityController(service, logger);
+    controller = new EntityController(service);
   });
 
   it('should list entities with the query dto', async () => {
@@ -52,12 +50,19 @@ describe('EntityController (unit)', () => {
     expect(service.getEntityById).toHaveBeenCalledWith(2);
   });
 
-  it('should create an entity', async () => {
+  it('should create an entity and set Location', async () => {
     const dto = buildCreateEntityDto();
+    const response = { setHeader: jest.fn() } as unknown as Response;
     service.createEntity.mockResolvedValue(entity);
 
-    await expect(controller.createEntity(dto)).resolves.toEqual(entity);
+    await expect(controller.createEntity(dto, response)).resolves.toEqual(
+      entity,
+    );
     expect(service.createEntity).toHaveBeenCalledWith(dto);
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'Location',
+      '/api/resource/2',
+    );
   });
 
   it('should replace an entity by path id', async () => {
@@ -103,48 +108,5 @@ describe('EntityController (unit)', () => {
 
     await expect(controller.deleteEntity(2)).resolves.toBeUndefined();
     expect(service.deleteEntityById).toHaveBeenCalledWith(2);
-  });
-
-  it('should return the transformed pipe payload', async () => {
-    const payload = { minAge: 18, maxAge: 21, isAdult: true };
-
-    await expect(
-      controller.validationAndTranformationPipe(payload),
-    ).resolves.toEqual(payload);
-  });
-
-  it('should return the authenticated user', async () => {
-    const user = { name: 'UserNameReq', roles: ['admin'] };
-
-    await expect(controller.middleware(user)).resolves.toEqual(user);
-  });
-
-  it('should return ok from interceptor endpoints', async () => {
-    await expect(controller.interceptor()).resolves.toBe('ok');
-    await expect(controller.cookieAuth()).resolves.toBe('ok');
-  });
-
-  it('should count session visits', async () => {
-    const session: Record<string, number> = {};
-
-    await expect(controller.session(session)).resolves.toBe(1);
-    await expect(controller.session(session)).resolves.toBe(2);
-  });
-
-  it('should return the cookie value', async () => {
-    await expect(controller.cookie('token-1')).resolves.toBe('token-1');
-  });
-
-  it('should throw from the exception filter demo', async () => {
-    await expect(controller.exceptionFilter()).rejects.toThrow('Error');
-  });
-
-  it('should write a log line', async () => {
-    await controller.log();
-
-    expect(logger.log).toHaveBeenCalledWith(
-      'Doing something...',
-      EntityController.name,
-    );
   });
 });

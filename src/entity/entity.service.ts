@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { GenericEntityRepository } from './entity.repository';
@@ -18,8 +13,16 @@ import {
 import { EntityMapper } from './entity.mapper';
 import { GenericEntity } from './entities/generic-entity.entity';
 import { STORAGE_ADAPTER, StorageAdapter } from '../storage/storage.adapter';
+import {
+  detectImageType,
+  extensionForImageType,
+} from '../storage/image-type';
+import {
+  ApiErrorCode,
+  entityNotFound,
+  validationFailed,
+} from '../errors/api-error';
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export interface UploadedImageFile {
@@ -49,7 +52,7 @@ export class EntityService {
     const entity = await this.genericEntityRepository.findOne(id);
 
     if (!entity) {
-      throw new NotFoundException(`Entity with id ${id} not found`);
+      throw entityNotFound(id);
     }
 
     return entity;
@@ -142,14 +145,28 @@ export class EntityService {
       !patchEntityRequestDto ||
       Object.keys(patchEntityRequestDto).length === 0
     ) {
-      throw new BadRequestException('Patch body cannot be empty');
+      throw validationFailed(
+        'Patch body cannot be empty',
+        ApiErrorCode.PATCH_BODY_EMPTY,
+      );
     }
 
     const writableKeys = Object.keys(patchEntityRequestDto).filter(
       (key) => patchEntityRequestDto[key] !== undefined,
     );
     if (writableKeys.length === 0) {
-      throw new BadRequestException('Patch body cannot be empty');
+      throw validationFailed(
+        'Patch body cannot be empty',
+        ApiErrorCode.PATCH_BODY_EMPTY,
+      );
+    }
+
+    if (
+      patchEntityRequestDto.contact &&
+      patchEntityRequestDto.contact.email === undefined &&
+      patchEntityRequestDto.contact.phone === undefined
+    ) {
+      throw validationFailed('contact must include email or phone');
     }
 
     const entity = await this.getExistingEntity(id);
@@ -192,29 +209,46 @@ export class EntityService {
     file: UploadedImageFile,
   ): Promise<EntityDto> {
     if (!file) {
-      throw new BadRequestException('Image file is required');
-    }
-    if (!ALLOWED_IMAGE_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException('Unsupported image type');
+      throw validationFailed(
+        'Image file is required',
+        ApiErrorCode.IMAGE_REQUIRED,
+      );
     }
     if (!file.buffer?.length || file.size > MAX_IMAGE_BYTES) {
-      throw new BadRequestException('Invalid image size');
+      throw validationFailed(
+        'Invalid image size',
+        ApiErrorCode.IMAGE_SIZE_INVALID,
+      );
+    }
+
+    const detectedType = detectImageType(file.buffer);
+    if (!detectedType) {
+      throw validationFailed(
+        'Unsupported image type',
+        ApiErrorCode.IMAGE_TYPE_UNSUPPORTED,
+      );
     }
 
     const entity = await this.getExistingEntity(id);
+    const previousKey = entity.imageKey;
+    const key = `entities/${id}/${Date.now()}.${extensionForImageType(
+      detectedType,
+    )}`;
 
-    if (entity.imageKey) {
-      await this.storage.delete(entity.imageKey);
+    await this.storage.save(key, file.buffer, detectedType);
+
+    try {
+      entity.imageKey = key;
+      const savedEntity = await this.genericEntityRepository.save(entity);
+      if (previousKey) {
+        await this.storage.delete(previousKey);
+      }
+      await this.invalidateCache();
+      return this.map(savedEntity);
+    } catch (error) {
+      await this.storage.delete(key);
+      throw error;
     }
-
-    const extension = file.mimetype.split('/')[1];
-    const key = `entities/${id}/${Date.now()}.${extension}`;
-    await this.storage.save(key, file.buffer, file.mimetype);
-    entity.imageKey = key;
-
-    const savedEntity = await this.genericEntityRepository.save(entity);
-    await this.invalidateCache();
-    return this.map(savedEntity);
   }
 
   async deleteEntityImage(id: number): Promise<EntityDto> {
@@ -231,8 +265,8 @@ export class EntityService {
   }
 
   async deleteEntityById(id: number): Promise<void> {
-    const entity = await this.genericEntityRepository.findOne(id);
-    if (entity?.imageKey) {
+    const entity = await this.getExistingEntity(id);
+    if (entity.imageKey) {
       await this.storage.delete(entity.imageKey);
     }
     await this.genericEntityRepository.delete(id);

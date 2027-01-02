@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
+import { PNG_1X1 } from '../helpers/image.fixture';
 import { createE2eClient, E2eClient } from './create-e2e-client';
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -27,17 +28,19 @@ describe('AppController (e2e)', () => {
       .expect(201);
 
     createdIds.push(response.body.id);
-    return response.body;
+    return response;
   }
 
   beforeAll(async () => {
     client = await createE2eClient();
-    preloadEntity = await createEntity({
-      name: 'seed',
-      score: 10,
-      status: EntityStatus.ACTIVE,
-      contact: { email: 'test@example.com' },
-    });
+    preloadEntity = (
+      await createEntity({
+        name: 'seed',
+        score: 10,
+        status: EntityStatus.ACTIVE,
+        contact: { email: 'test@example.com' },
+      })
+    ).body;
   });
 
   afterAll(async () => {
@@ -51,10 +54,18 @@ describe('AppController (e2e)', () => {
     await client.close();
   });
 
-  async function expectError(httpRequest: request.Test, statusCode: number) {
+  async function expectError(
+    httpRequest: request.Test,
+    statusCode: number,
+    code?: string,
+  ) {
     const response = await httpRequest.expect(statusCode);
     expect(response.body.statusCode).toBe(statusCode);
     expect(response.body.message).toBeDefined();
+    expect(response.body.code).toBeDefined();
+    if (code) {
+      expect(response.body.code).toBe(code);
+    }
     return response;
   }
 
@@ -92,10 +103,12 @@ describe('AppController (e2e)', () => {
       });
 
       it('it should filter by search and status', async () => {
-        const searchable = await createEntity({
-          name: 'searchable',
-          status: EntityStatus.DRAFT,
-        });
+        const searchable = (
+          await createEntity({
+            name: 'searchable',
+            status: EntityStatus.DRAFT,
+          })
+        ).body;
 
         const response = await http()
           .get('/api/resource')
@@ -112,12 +125,13 @@ describe('AppController (e2e)', () => {
         expect(response.body.items[0].status).toBe('DRAFT');
       });
 
-      it('it should return 400 on invalid list query', async () => {
+      it('it should return 422 on invalid list query', async () => {
         await expectError(
           http()
             .get('/api/resource')
             .query({ page: 0, status: 'NOPE', sort: 'unknown' }),
-          400,
+          422,
+          'VALIDATION_FAILED',
         );
       });
     });
@@ -141,23 +155,33 @@ describe('AppController (e2e)', () => {
         const response = await expectError(
           http().get('/api/resource/999999'),
           404,
+          'ENTITY_NOT_FOUND',
         );
 
         expect(response.body.message).toContain('999999');
       });
 
       it('it should return 400 when id is not numeric', async () => {
-        await expectError(http().get('/api/resource/abc'), 400);
+        await expectError(
+          http().get('/api/resource/abc'),
+          400,
+          'MALFORMED_REQUEST',
+        );
       });
     });
 
     describe('POST', () => {
-      it('it should return 201 code', async () => {
-        await createEntity({ name: 'created', score: 67 });
+      it('it should return 201 code and Location', async () => {
+        const response = await createEntity({ name: 'created', score: 67 });
+
+        expect(response.headers.location).toBe(
+          `/api/resource/${response.body.id}`,
+        );
       });
 
       it('it should return the full model and numeric id', async () => {
-        const response = await createEntity({ name: 'contract', score: 21 });
+        const response = (await createEntity({ name: 'contract', score: 21 }))
+          .body;
 
         expect(response).toMatchObject({
           name: `${runId}-contract`,
@@ -169,30 +193,43 @@ describe('AppController (e2e)', () => {
         expect(response.entity_id).toBeUndefined();
       });
 
-      it('it should return 400 on bad params', async () => {
+      it('it should return 422 on bad params', async () => {
         const response = await expectError(
           http().post('/api/resource').send({}),
-          400,
+          422,
+          'VALIDATION_FAILED',
         );
 
         expect(Array.isArray(response.body.message)).toBe(true);
       });
 
-      it('it should return 400 on invalid enum', async () => {
+      it('it should return 422 on invalid enum', async () => {
         await expectError(
           http()
             .post('/api/resource')
             .send(buildCreateEntityDto({ status: 'NOPE' as any })),
-          400,
+          422,
+          'VALIDATION_FAILED',
         );
       });
 
-      it('it should return 400 on invalid score', async () => {
+      it('it should return 422 on invalid score', async () => {
         await expectError(
           http()
             .post('/api/resource')
             .send(buildCreateEntityDto({ score: 101 })),
-          400,
+          422,
+          'VALIDATION_FAILED',
+        );
+      });
+
+      it('it should return 422 on unknown field', async () => {
+        await expectError(
+          http()
+            .post('/api/resource')
+            .send({ ...buildCreateEntityDto(), extra: true }),
+          422,
+          'VALIDATION_FAILED',
         );
       });
 
@@ -203,6 +240,7 @@ describe('AppController (e2e)', () => {
             .set('Content-Type', 'application/json')
             .send('{"name":'),
           400,
+          'MALFORMED_REQUEST',
         );
       });
     });
@@ -221,15 +259,17 @@ describe('AppController (e2e)', () => {
             .put('/api/resource/-1')
             .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 })),
           404,
+          'ENTITY_NOT_FOUND',
         );
       });
 
-      it('it should return 400 when a required field is missing', async () => {
+      it('it should return 422 when a required field is missing', async () => {
         await expectError(
           http()
             .put(`/api/resource/${preloadEntity.id}`)
             .send({ name: 'Solo nombre' }),
-          400,
+          422,
+          'VALIDATION_FAILED',
         );
       });
 
@@ -239,20 +279,21 @@ describe('AppController (e2e)', () => {
             .put('/api/resource/abc')
             .send(buildCreateEntityDto({ name: 'Rebeca', score: 67 })),
           400,
+          'MALFORMED_REQUEST',
         );
       });
 
-      it('it should ignore id in the body and keep the path id', async () => {
-        const response = await http()
-          .put(`/api/resource/${preloadEntity.id}`)
-          .send({
-            ...buildCreateEntityDto({ name: `${runId}-put-id`, score: 33 }),
-            id: 999,
-          })
-          .expect(200);
-
-        expect(response.body.id).toBe(preloadEntity.id);
-        expect(response.body.name).toBe(`${runId}-put-id`);
+      it('it should reject id in the body', async () => {
+        await expectError(
+          http()
+            .put(`/api/resource/${preloadEntity.id}`)
+            .send({
+              ...buildCreateEntityDto({ name: `${runId}-put-id`, score: 33 }),
+              id: 999,
+            }),
+          422,
+          'VALIDATION_FAILED',
+        );
       });
     });
 
@@ -265,9 +306,14 @@ describe('AppController (e2e)', () => {
 
         expect(response.body.active).toBe(false);
         expect(response.body.id).toBe(preloadEntity.id);
+
+        const fresh = await http()
+          .get(`/api/resource/${preloadEntity.id}`)
+          .expect(200);
+        expect(fresh.body.active).toBe(false);
       });
 
-      it('it should update only the contact', async () => {
+      it('it should update only the contact email', async () => {
         const response = await http()
           .patch(`/api/resource/${preloadEntity.id}`)
           .send({ contact: { email: 'nuevo@example.com' } })
@@ -276,21 +322,44 @@ describe('AppController (e2e)', () => {
         expect(response.body.contact.email).toBe('nuevo@example.com');
       });
 
-      it('it should return 400 on empty body', async () => {
+      it('it should update only the contact phone', async () => {
+        const response = await http()
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({ contact: { phone: '222' } })
+          .expect(200);
+
+        expect(response.body.contact.phone).toBe('222');
+        expect(response.body.contact.email).toBe('nuevo@example.com');
+      });
+
+      it('it should clear optional fields with null', async () => {
+        const response = await http()
+          .patch(`/api/resource/${preloadEntity.id}`)
+          .send({ description: null, dueDate: null, contact: { phone: null } })
+          .expect(200);
+
+        expect(response.body.description).toBeNull();
+        expect(response.body.dueDate).toBeNull();
+        expect(response.body.contact.phone).toBeNull();
+      });
+
+      it('it should return 422 on empty body', async () => {
         const response = await expectError(
           http().patch(`/api/resource/${preloadEntity.id}`).send({}),
-          400,
+          422,
+          'PATCH_BODY_EMPTY',
         );
 
         expect(response.body.message).toBe('Patch body cannot be empty');
       });
 
-      it('it should return 400 on invalid field', async () => {
+      it('it should return 422 on invalid field', async () => {
         await expectError(
           http()
             .patch(`/api/resource/${preloadEntity.id}`)
             .send({ status: 'NOPE' }),
-          400,
+          422,
+          'VALIDATION_FAILED',
         );
       });
 
@@ -298,6 +367,7 @@ describe('AppController (e2e)', () => {
         await expectError(
           http().patch('/api/resource/-1').send({ active: true }),
           404,
+          'ENTITY_NOT_FOUND',
         );
       });
 
@@ -305,6 +375,7 @@ describe('AppController (e2e)', () => {
         await expectError(
           http().patch('/api/resource/abc').send({ active: true }),
           400,
+          'MALFORMED_REQUEST',
         );
       });
     });
@@ -313,7 +384,7 @@ describe('AppController (e2e)', () => {
       it('it should upload and delete an image', async () => {
         const uploaded = await http()
           .post(`/api/resource/${preloadEntity.id}/image`)
-          .attach('file', Buffer.from('fake-image'), {
+          .attach('file', PNG_1X1, {
             filename: 'photo.png',
             contentType: 'image/png',
           })
@@ -330,7 +401,22 @@ describe('AppController (e2e)', () => {
         expect(deleted.body.imageUrl).toBeNull();
       });
 
-      it('it should return 400 on invalid image type', async () => {
+      it('it should return 422 when the content is not an image', async () => {
+        const response = await expectError(
+          http()
+            .post(`/api/resource/${preloadEntity.id}/image`)
+            .attach('file', Buffer.from('fake-image'), {
+              filename: 'photo.png',
+              contentType: 'image/png',
+            }),
+          422,
+          'IMAGE_TYPE_UNSUPPORTED',
+        );
+
+        expect(response.body.message).toBe('Unsupported image type');
+      });
+
+      it('it should return 422 on invalid image type', async () => {
         const response = await expectError(
           http()
             .post(`/api/resource/${preloadEntity.id}/image`)
@@ -338,22 +424,24 @@ describe('AppController (e2e)', () => {
               filename: 'notes.txt',
               contentType: 'text/plain',
             }),
-          400,
+          422,
+          'IMAGE_TYPE_UNSUPPORTED',
         );
 
         expect(response.body.message).toBe('Unsupported image type');
       });
 
-      it('it should return 400 when the image file is missing', async () => {
+      it('it should return 422 when the image file is missing', async () => {
         const response = await expectError(
           http().post(`/api/resource/${preloadEntity.id}/image`),
-          400,
+          422,
+          'IMAGE_REQUIRED',
         );
 
         expect(response.body.message).toBe('Image file is required');
       });
 
-      it('it should return 400 when the image is empty', async () => {
+      it('it should return 422 when the image is empty', async () => {
         const response = await expectError(
           http()
             .post(`/api/resource/${preloadEntity.id}/image`)
@@ -361,13 +449,14 @@ describe('AppController (e2e)', () => {
               filename: 'empty.png',
               contentType: 'image/png',
             }),
-          400,
+          422,
+          'IMAGE_SIZE_INVALID',
         );
 
         expect(response.body.message).toBe('Invalid image size');
       });
 
-      it('it should return 400 when the image is larger than 2MB', async () => {
+      it('it should return 422 when the image is larger than 2MB', async () => {
         const response = await expectError(
           http()
             .post(`/api/resource/${preloadEntity.id}/image`)
@@ -375,7 +464,8 @@ describe('AppController (e2e)', () => {
               filename: 'big.png',
               contentType: 'image/png',
             }),
-          400,
+          422,
+          'IMAGE_SIZE_INVALID',
         );
 
         expect(response.body.message).toBe('Invalid image size');
@@ -385,46 +475,64 @@ describe('AppController (e2e)', () => {
         await expectError(
           http()
             .post('/api/resource/999999/image')
-            .attach('file', Buffer.from('fake-image'), {
+            .attach('file', PNG_1X1, {
               filename: 'photo.png',
               contentType: 'image/png',
             }),
           404,
+          'ENTITY_NOT_FOUND',
         );
       });
 
       it('it should return 404 when deleting an image of a missing entity', async () => {
-        await expectError(http().delete('/api/resource/999999/image'), 404);
+        await expectError(
+          http().delete('/api/resource/999999/image'),
+          404,
+          'ENTITY_NOT_FOUND',
+        );
       });
 
       it('it should return 400 when image id is not numeric', async () => {
         await expectError(
           http()
             .post('/api/resource/abc/image')
-            .attach('file', Buffer.from('fake-image'), {
+            .attach('file', PNG_1X1, {
               filename: 'photo.png',
               contentType: 'image/png',
             }),
           400,
+          'MALFORMED_REQUEST',
         );
       });
     });
 
     describe('DELETE', () => {
-      it('it should return 204 when entity doesnt exist', async () => {
-        await http().delete('/api/resource/999999').expect(204);
+      it('it should return 404 when entity doesnt exist', async () => {
+        await expectError(
+          http().delete('/api/resource/999999'),
+          404,
+          'ENTITY_NOT_FOUND',
+        );
       });
 
       it('it should return 400 when id is not numeric', async () => {
-        await expectError(http().delete('/api/resource/abc'), 400);
+        await expectError(
+          http().delete('/api/resource/abc'),
+          400,
+          'MALFORMED_REQUEST',
+        );
       });
 
       it('it should return 204 code', async () => {
-        const created = await createEntity({ name: 'to-delete' });
+        const created = (await createEntity({ name: 'to-delete' })).body;
 
         await http().delete(`/api/resource/${created.id}`).expect(204);
 
-        await expectError(http().get(`/api/resource/${created.id}`), 404);
+        await expectError(
+          http().get(`/api/resource/${created.id}`),
+          404,
+          'ENTITY_NOT_FOUND',
+        );
       });
     });
   });

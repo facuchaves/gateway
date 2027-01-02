@@ -4,17 +4,15 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { Transport } from '@nestjs/microservices';
-import { SecuritySchemeObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import session from 'express-session';
 import cookieParser from 'cookie-parser';
-
-import { Logger, ValidationPipe } from '@nestjs/common';
-const fs = require('fs');
-declare const module: any;
-
+import { Logger } from '@nestjs/common';
 import { WinstonModule } from 'nest-winston';
 import { winstonConfig } from './logger/logger.config';
+import { createValidationPipe } from './validation/create-validation.pipe';
+import { HttpExceptionFilter } from './filters/http-exception.filter';
+
+declare const module: any;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -23,18 +21,13 @@ async function bootstrap() {
   app.useLogger(WinstonModule.createLogger(winstonConfig));
 
   const config = new DocumentBuilder()
-    .setTitle('CRUDX Example')
+    .setTitle('Gateway CRUD')
     .setDescription(
-      'This is a litlle but very complete CRUDX for an generic entity.',
+      'CRUD HTTP de una entidad generica. Los errores usan statusCode, code y message.',
     )
     .setVersion(process.env.APP_VERSION || '1.0.0')
-    .addTag('Recourses')
-    // .addServer('https://')
-    // .addServer('http://localhost:8080/')
-    .addCookieAuth('x-token', {
-      name: 'x-token',
-      description: 'here is a description, maybe can give a default value',
-    } as SecuritySchemeObject)
+    .addTag('resource')
+    .addTag('demo')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
@@ -43,7 +36,18 @@ async function bootstrap() {
   app.enableCors();
   app.useStaticAssets(
     process.env.STORAGE_LOCAL_PATH || join(process.cwd(), 'uploads'),
-    { prefix: '/uploads/' },
+    {
+      prefix: '/uploads/',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.png')) {
+          res.setHeader('Content-Type', 'image/png');
+        } else if (filePath.endsWith('.jpeg') || filePath.endsWith('.jpg')) {
+          res.setHeader('Content-Type', 'image/jpeg');
+        } else if (filePath.endsWith('.webp')) {
+          res.setHeader('Content-Type', 'image/webp');
+        }
+      },
+    },
   );
 
   app.use(
@@ -56,13 +60,17 @@ async function bootstrap() {
   );
 
   app.use(cookieParser());
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-  
+  app.useGlobalPipes(createValidationPipe());
+  app.useGlobalFilters(new HttpExceptionFilter());
+
   const PORT = process.env.PORT || 8080;
 
   await app.listen(PORT, () => {
     Logger.log(`Server listening on port ${PORT}...`, 'Bootstrap');
-    Logger.log(`Service version: ${process.env.APP_VERSION || 'v1.0.0'}`, 'Bootstrap');
+    Logger.log(
+      `Service version: ${process.env.APP_VERSION || 'v1.0.0'}`,
+      'Bootstrap',
+    );
   });
 
   if (module.hot) {

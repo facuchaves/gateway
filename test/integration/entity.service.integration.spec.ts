@@ -10,6 +10,7 @@ import { EntityStatus } from '../../src/entity/entities/entity-status.enum';
 import { buildCreateEntityDto } from '../helpers/entity.fixture';
 import { STORAGE_ADAPTER } from '../../src/storage/storage.adapter';
 import { createStorageAdapter } from '../../src/storage/storage.factory';
+import { pngUpload } from '../helpers/image.fixture';
 
 describe('Entity Service(Integration)', () => {
   let service: EntityService;
@@ -186,12 +187,10 @@ describe('Entity Service(Integration)', () => {
   describe('Image', () => {
     it('should upload and delete an image', async () => {
       const created = await service.createEntity(buildCreateEntityDto());
-      const uploaded = await service.uploadEntityImage(created.id as number, {
-        buffer: Buffer.from('fake-image'),
-        mimetype: 'image/png',
-        originalname: 'photo.png',
-        size: 10,
-      });
+      const uploaded = await service.uploadEntityImage(
+        created.id as number,
+        pngUpload(),
+      );
 
       expect(uploaded.imageUrl).toContain(`entities/${created.id}/`);
 

@@ -1,9 +1,10 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import { createValidationPipe } from '../../src/validation/create-validation.pipe';
+import { HttpExceptionFilter } from '../../src/filters/http-exception.filter';
 
 export type E2eClient = {
   http: () => request.SuperTest<request.Test>;
@@ -32,7 +33,8 @@ async function bootLocalApp(): Promise<NestExpressApplication> {
   const app = moduleFixture.createNestApplication<NestExpressApplication>();
   app.enableCors();
   app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(createValidationPipe());
+  app.useGlobalFilters(new HttpExceptionFilter());
   await app.init();
 
   return app;

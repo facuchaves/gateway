@@ -66,15 +66,26 @@ Prueba:
 curl http://localhost:8080/api/resource
 ```
 
-El contrato usa `id` numérico. GET, POST y DELETE responden el modelo completo. CORS está habilitado para los clientes locales.
+El contrato usa `id` numérico. GET y POST responden el modelo completo. CORS está habilitado para los clientes locales.
+
+`POST /api/resource` responde 201 y el header `Location` con `/api/resource/:id`.
 
 `PUT /api/resource/:id` reemplaza la entidad completa. El body usa el DTO de replace, sin `id`.
 
-`PATCH /api/resource/:id` actualiza solo los campos enviados. Un body vacío responde 400.
+`PATCH /api/resource/:id` actualiza solo los campos enviados. Puede mandar solo `contact.phone` o solo `contact.email`. `null` limpia `description`, `dueDate` y `phone`. Un body vacío responde 422.
 
-La entidad expone `imageUrl`. `POST /api/resource/:id/image` recibe `multipart/form-data` y `DELETE /api/resource/:id/image` borra la imagen. En local los archivos van a disco.
+`DELETE /api/resource/:id` responde 204. Si el id no existe, responde 404.
+
+La entidad expone `imageUrl`. `POST /api/resource/:id/image` recibe `multipart/form-data` y valida que el contenido sea jpeg, png o webp. `DELETE /api/resource/:id/image` borra la imagen. En local los archivos van a disco.
 
 `GET /api/resource` acepta `page`, `limit`, `q`/`search`, `status`, `active`, `sort` y `order`. La respuesta es `{ items, total, page, limit }`.
+
+Los errores usan `{ statusCode, code, message }`:
+- 400 `MALFORMED_REQUEST`: JSON inválido o id no numérico
+- 422 `VALIDATION_FAILED`, `PATCH_BODY_EMPTY`, `IMAGE_REQUIRED`, `IMAGE_TYPE_UNSUPPORTED`, `IMAGE_SIZE_INVALID`
+- 404 `ENTITY_NOT_FOUND`
+
+Las rutas de demo de Nest viven en `/api/demo` y no forman parte del CRUD.
 
 ## Tests
 
@@ -93,7 +104,7 @@ E2E_BASE_URL=http://127.0.0.1:8080 yarn test:e2e:live
 E2E_BASE_URL=https://api.tudominio.com yarn test:e2e:live
 ```
 
-Los e2e siembran y limpian datos por HTTP. El coverage de unit e integration tiene que quedar por encima de 85%. Se miden controller, repository y decorators. No se miden bootstrap, modules, DTOs, entities, config, logger ni los helpers de demo de Nest.
+Los e2e siembran y limpian datos por HTTP. El coverage de unit e integration tiene que quedar por encima de 85%. Se miden controller, repository, decorators, filtro de errores y validacion de imagen. No se miden bootstrap, modules, DTOs, entities, config, logger ni las rutas demo de Nest.
 
 ## Qué no versionar
 
